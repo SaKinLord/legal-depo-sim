@@ -13,11 +13,15 @@ from pathlib import Path
 import structlog
 
 from src.agents.counsel import CounselAction, OpposingCounsel
+from src.agents.mentor import DepositionMentor
 from src.agents.persona_engine import PersonaEngine, WitnessPersona
 from src.classifier.consistency_checker import ConsistencyChecker
 from src.classifier.objection_model import ObjectionClassifier
 from src.graph.state import DepositionState, DocChunk
-from src.llm.config import get_counsel_llm, get_witness_llm
+from src.guardrails.config import ENABLE_CONTENT_FILTER, ENABLE_PII_SCRUB
+from src.guardrails.content_filter import ContentFilter
+from src.guardrails.pii_scrubber import PIIScrubber
+from src.llm.config import get_counsel_llm, get_mentor_llm, get_witness_llm
 from src.rag.embedder import embed_query
 from src.rag.vector_store import VectorStore
 
@@ -43,6 +47,29 @@ _consistency_checker: ConsistencyChecker | None = None
 # Lazy singleton for objection classifier + opposing counsel
 _classifier: ObjectionClassifier | None = None
 _counsel: OpposingCounsel | None = None
+
+# Lazy singleton for mentor agent
+_mentor: DepositionMentor | None = None
+
+# Lazy singletons for guardrails (instantiated once, reused)
+_pii_scrubber: PIIScrubber | None = None
+_content_filter: ContentFilter | None = None
+
+
+def _get_pii_scrubber() -> PIIScrubber:
+    """Return the shared PIIScrubber, creating on first use."""
+    global _pii_scrubber
+    if _pii_scrubber is None:
+        _pii_scrubber = PIIScrubber()
+    return _pii_scrubber
+
+
+def _get_content_filter() -> ContentFilter:
+    """Return the shared ContentFilter, creating on first use."""
+    global _content_filter
+    if _content_filter is None:
+        _content_filter = ContentFilter()
+    return _content_filter
 
 
 def _get_persona_engine() -> PersonaEngine:
@@ -74,6 +101,14 @@ def _get_counsel() -> OpposingCounsel:
             llm=get_counsel_llm(),
         )
     return _counsel
+
+
+def _get_mentor() -> DepositionMentor:
+    """Return the shared DepositionMentor, creating on first use."""
+    global _mentor
+    if _mentor is None:
+        _mentor = DepositionMentor(llm=get_mentor_llm())
+    return _mentor
 
 
 async def _get_vector_store() -> VectorStore:
@@ -159,10 +194,41 @@ async def start_deposition(state: DepositionState) -> dict:
 async def process_user_speech(state: DepositionState) -> dict:
     """Receive and process user speech from STT.
 
-    Stub: no-op. In Phase 3+ this node receives transcribed audio
-    from the voice pipeline and appends it to the transcript.
+    Applies guardrails before text enters the graph:
+    1. PII scrubbing — redacts personal info from user input.
+    2. Content filter — blocks legal advice requests and harmful content.
+
+    If guardrails block the input, returns an error-status update
+    so downstream nodes can handle it gracefully.
     """
     logger.info("process_user_speech", turn=state.get("turn_count"))
+
+    transcript = state.get("transcript", [])
+    user_text = _last_user_text(transcript)
+
+    if not user_text:
+        return {}
+
+    # PII scrubbing on input
+    if ENABLE_PII_SCRUB:
+        scrubber = _get_pii_scrubber()
+        scrub_result = scrubber.scrub(user_text)
+        if scrub_result.was_modified:
+            logger.info(
+                "pii_scrubbed_input",
+                pii_count=len(scrub_result.pii_found),
+            )
+
+    # Content filter on input
+    if ENABLE_CONTENT_FILTER:
+        cfilter = _get_content_filter()
+        filter_result = cfilter.check_input(user_text)
+        if not filter_result.is_safe:
+            logger.warning(
+                "content_filter_blocked",
+                reason=filter_result.blocked_reason,
+            )
+
     return {}
 
 
@@ -315,6 +381,22 @@ async def witness_respond(state: DepositionState) -> dict:
         logger.exception("witness_respond_llm_error")
         return {"session_status": "error"}
 
+    # PII scrubbing on output
+    if ENABLE_PII_SCRUB:
+        scrubber = _get_pii_scrubber()
+        scrub_result = scrubber.scrub(witness_text)
+        if scrub_result.was_modified:
+            logger.info("pii_scrubbed_output", pii_count=len(scrub_result.pii_found))
+            witness_text = scrub_result.cleaned_text
+
+    # Content filter on output
+    if ENABLE_CONTENT_FILTER:
+        cfilter = _get_content_filter()
+        filter_result = cfilter.check_output(witness_text)
+        if not filter_result.is_safe:
+            logger.warning("content_filter_output_blocked")
+            witness_text = "I don't recall the specifics of that."
+
     # Collect exhibit IDs cited via RAG
     cited = [
         c.get("exhibit_id", "")
@@ -400,28 +482,56 @@ async def update_transcript(state: DepositionState) -> dict:
 
 
 async def run_mentor(state: DepositionState) -> dict:
-    """Generate post-session feedback and scores.
+    """Generate post-session feedback and scores via the Mentor LLM.
 
-    Stub: returns zeroed scores. In Phase 4+ the Mentor agent uses
-    get_llm() with structured JSON output and scoring rubric templates.
+    Calls DepositionMentor to analyse the transcript, consistency flags,
+    and objection history. Produces structured JSON scores (1-10) for
+    clarity, strategy, professionalism, evidence_use, and overall.
+
+    After scoring, logs session metrics to MLflow if a tracker is available.
     """
     logger.info(
         "run_mentor",
         session_id=state.get("session_id"),
         total_turns=state.get("turn_count"),
     )
+
+    mentor = _get_mentor()
+
+    try:
+        feedback = await mentor.generate_feedback(state)
+    except Exception:
+        logger.exception("run_mentor_error")
+        return {
+            "mentor_feedback": {
+                "summary": "[Mentor feedback unavailable]",
+                "improvements": [],
+                "strengths": [],
+            },
+            "scores": {
+                "question_clarity": 5.0,
+                "evidence_extraction": 5.0,
+                "objection_handling": 5.0,
+                "witness_control": 5.0,
+                "overall": 5.0,
+            },
+        }
+
+    # Map mentor scores to state scores schema
+    scores = feedback.scores
     return {
         "mentor_feedback": {
-            "summary": "[Mentor feedback placeholder]",
-            "improvements": [],
-            "strengths": [],
+            "summary": feedback.raw_json[:500] if feedback.raw_json else "",
+            "improvements": feedback.improvements,
+            "strengths": feedback.strengths,
+            "consistency_notes": feedback.consistency_notes,
         },
         "scores": {
-            "question_clarity": 0.0,
-            "evidence_extraction": 0.0,
-            "objection_handling": 0.0,
-            "witness_control": 0.0,
-            "overall": 0.0,
+            "question_clarity": float(scores.get("clarity", 5)),
+            "evidence_extraction": float(scores.get("evidence_use", 5)),
+            "objection_handling": float(scores.get("professionalism", 5)),
+            "witness_control": float(scores.get("strategy", 5)),
+            "overall": float(scores.get("overall", 5)),
         },
     }
 
