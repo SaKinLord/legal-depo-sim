@@ -16,6 +16,8 @@ dependencies = [
     "mcp>=1.0.0",
     "deepgram-sdk>=3.0.0",
     "elevenlabs>=1.0.0",
+    "transformers>=4.40.0",
+    "torch>=2.2.0",
 ]
 
 [project.optional-dependencies]

@@ -12,8 +12,12 @@ from pathlib import Path
 
 import structlog
 
+from src.agents.counsel import CounselAction, OpposingCounsel
+from src.agents.persona_engine import PersonaEngine, WitnessPersona
+from src.classifier.consistency_checker import ConsistencyChecker
+from src.classifier.objection_model import ObjectionClassifier
 from src.graph.state import DepositionState, DocChunk
-from src.llm.config import get_witness_llm
+from src.llm.config import get_counsel_llm, get_witness_llm
 from src.rag.embedder import embed_query
 from src.rag.vector_store import VectorStore
 
@@ -29,6 +33,47 @@ _MAX_RAG_TOKENS = 500
 
 # Lazy singleton for vector store access
 _vector_store: VectorStore | None = None
+
+# Lazy singleton for persona engine
+_persona_engine: PersonaEngine | None = None
+
+# Lazy singleton for consistency checker
+_consistency_checker: ConsistencyChecker | None = None
+
+# Lazy singleton for objection classifier + opposing counsel
+_classifier: ObjectionClassifier | None = None
+_counsel: OpposingCounsel | None = None
+
+
+def _get_persona_engine() -> PersonaEngine:
+    """Return the shared PersonaEngine, creating on first use."""
+    global _persona_engine
+    if _persona_engine is None:
+        _persona_engine = PersonaEngine()
+    return _persona_engine
+
+
+def _get_consistency_checker() -> ConsistencyChecker:
+    """Return the shared ConsistencyChecker, creating on first use."""
+    global _consistency_checker
+    if _consistency_checker is None:
+        _consistency_checker = ConsistencyChecker()
+    return _consistency_checker
+
+
+def _get_counsel() -> OpposingCounsel:
+    """Return the shared OpposingCounsel, loading the classifier on first use.
+
+    The DeBERTa model is loaded once and reused across all graph turns.
+    """
+    global _classifier, _counsel
+    if _counsel is None:
+        _classifier = ObjectionClassifier()
+        _counsel = OpposingCounsel(
+            classifier=_classifier,
+            llm=get_counsel_llm(),
+        )
+    return _counsel
 
 
 async def _get_vector_store() -> VectorStore:
@@ -53,17 +98,41 @@ async def _get_vector_store() -> VectorStore:
 async def setup_session(state: DepositionState) -> dict:
     """Initialize session with case files and persona configuration.
 
-    Loads the witness persona, sets max turns, and marks session active.
-    Phase 2+ will load case docs via MCP here.
+    Loads the witness persona based on state["persona_id"] (defaults to
+    hostile_cfo). Stores the resolved persona config in state for use
+    by witness_respond.
     """
-    logger.info("setup_session", session_id=state.get("session_id"))
+    persona_id = state.get("persona_id", "hostile_cfo")
+    logger.info(
+        "setup_session",
+        session_id=state.get("session_id"),
+        persona_id=persona_id,
+    )
+
+    engine = _get_persona_engine()
+    try:
+        persona = engine.load_persona(persona_id)
+    except KeyError:
+        logger.warning("unknown_persona_falling_back", persona_id=persona_id)
+        persona = engine.load_persona("hostile_cfo")
+        persona_id = "hostile_cfo"
+
     return {
         "session_status": "active",
         "turn_count": 0,
+        "persona_id": persona_id,
+        "witness_persona": {
+            "name": persona.name,
+            "title": persona.role,
+            "company": "Meridian Technologies Inc.",
+            "demeanor": ", ".join(persona.personality_traits),
+            "system_prompt": persona.system_prompt_template,
+        },
         "is_objection_pending": False,
         "objection_ruling": None,
         "retrieved_docs": [],
         "rag_chunks": [],
+        "consistency_flags": [],
         "mentor_feedback": None,
         "scores": None,
     }
@@ -136,39 +205,104 @@ async def retrieve_context(state: DepositionState) -> dict:
 async def check_objection(state: DepositionState) -> dict:
     """Evaluate the user's question for Federal Rules of Evidence violations.
 
-    Stub: always returns no objection. In Phase 4+ the DeBERTa classifier
-    runs here, with LLM fallback for uncertain cases.
+    Uses the two-stage pipeline:
+    1. DeBERTa classifier (CPU, <50ms) decides IF there's an objection.
+    2. If yes, counsel LLM (temp=0.2, max_tokens=60) generates spoken text.
+    3. Result is stored in state for the has_objection edge function.
     """
+    transcript = state.get("transcript", [])
+    user_question = _last_user_text(transcript)
+
+    if not user_question:
+        logger.warning("check_objection_no_question")
+        return {
+            "is_objection_pending": False,
+            "objection_ruling": None,
+            "objection_detail": None,
+        }
+
     logger.info("check_objection", turn=state.get("turn_count"))
+
+    try:
+        counsel = _get_counsel()
+        action: CounselAction = await counsel.evaluate_question(user_question)
+    except Exception:
+        logger.exception("check_objection_error")
+        return {
+            "is_objection_pending": False,
+            "objection_ruling": None,
+            "objection_detail": None,
+        }
+
+    if not action.has_objection:
+        return {
+            "is_objection_pending": False,
+            "objection_ruling": None,
+            "objection_detail": None,
+        }
+
+    # Objection raised — add counsel entry to transcript
     return {
-        "is_objection_pending": False,
-        "objection_ruling": None,
+        "is_objection_pending": True,
+        "objection_ruling": "sustained",
+        "objection_detail": {
+            "type": action.objection_type,
+            "rule": action.rule_number,
+            "confidence": action.confidence,
+        },
+        "current_speaker": "counsel",
+        "transcript": [
+            {
+                "speaker": "counsel",
+                "text": action.spoken_text,
+                "timestamp": _now(),
+                "objection": {
+                    "type": action.objection_type,
+                    "rule": action.rule_number,
+                    "confidence": action.confidence,
+                },
+            }
+        ],
     }
 
 
 async def witness_respond(state: DepositionState) -> dict:
     """Generate the witness's in-character response via LLM.
 
-    Builds a message pair (system prompt + optional RAG context + last
-    user question) and calls the Qwen 3.5-0.8B witness preset.
+    Uses PersonaEngine to build persona-aware system prompts when a
+    persona is loaded, with fallback to witness_base.txt otherwise.
     RAG context is capped at 500 tokens to respect the prompt budget.
     """
     transcript = state.get("transcript", [])
     user_question = _last_user_text(transcript)
     rag_chunks = state.get("rag_chunks", [])
+    persona_id = state.get("persona_id")
 
     logger.info(
         "witness_respond",
         turn=state.get("turn_count"),
         question=user_question,
         rag_chunks=len(rag_chunks),
+        persona_id=persona_id,
     )
 
-    # Build system prompt with optional RAG context
-    system_content = _WITNESS_SYSTEM_PROMPT
     rag_context = _format_rag_context(rag_chunks)
-    if rag_context:
-        system_content = f"{_WITNESS_SYSTEM_PROMPT}\n\n{rag_context}"
+
+    # Build system prompt: persona-aware or fallback
+    if persona_id:
+        engine = _get_persona_engine()
+        try:
+            persona = engine.load_persona(persona_id)
+            system_content = engine.build_witness_prompt(persona, rag_context)
+        except KeyError:
+            logger.warning("persona_not_found_fallback", persona_id=persona_id)
+            system_content = _WITNESS_SYSTEM_PROMPT
+            if rag_context:
+                system_content = f"{system_content}\n\n{rag_context}"
+    else:
+        system_content = _WITNESS_SYSTEM_PROMPT
+        if rag_context:
+            system_content = f"{system_content}\n\n{rag_context}"
 
     try:
         llm = get_witness_llm()
@@ -201,6 +335,57 @@ async def witness_respond(state: DepositionState) -> dict:
         "retrieved_docs": rag_chunks,
         "cited_exhibits": cited,
     }
+
+
+async def consistency_check(state: DepositionState) -> dict:
+    """Check the witness's latest response for contradictions.
+
+    Compares the most recent witness statement against all prior witness
+    statements using embedding-based cosine similarity on CPU. Flags
+    potential contradictions for the mentor to reference later.
+
+    Does NOT block the response — just flags it in state.
+    """
+    transcript = state.get("transcript", [])
+
+    # Collect all witness statements
+    witness_statements = [
+        entry.get("text", "")
+        for entry in transcript
+        if entry.get("speaker") == "witness" and entry.get("text")
+    ]
+
+    if len(witness_statements) < 2:
+        return {}
+
+    new_statement = witness_statements[-1]
+    previous = witness_statements[:-1]
+
+    try:
+        checker = _get_consistency_checker()
+        result = checker.check_consistency(new_statement, previous)
+    except Exception:
+        logger.exception("consistency_check_error")
+        return {}
+
+    if result.is_consistent:
+        return {}
+
+    # Flag the inconsistency for mentor feedback
+    flag = {
+        "new_statement": new_statement[:200],
+        "contradicted_statement": (result.contradicted_statement or "")[:200],
+        "score": round(result.contradiction_score, 4),
+        "turn": state.get("turn_count", 0),
+    }
+
+    logger.warning(
+        "consistency_flag",
+        score=flag["score"],
+        turn=flag["turn"],
+    )
+
+    return {"consistency_flags": [flag]}
 
 
 async def update_transcript(state: DepositionState) -> dict:

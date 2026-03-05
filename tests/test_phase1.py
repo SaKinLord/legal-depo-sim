@@ -28,7 +28,8 @@ class TestGraph:
         node_names = set(graph.nodes.keys()) - {"__start__"}
         expected = {
             "setup", "start", "user_input", "retrieve_context",
-            "objection_check", "witness", "update", "mentor", "save",
+            "objection_check", "witness", "consistency_check",
+            "update", "mentor", "save",
         }
         assert node_names == expected
 

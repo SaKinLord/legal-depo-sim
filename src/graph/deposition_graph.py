@@ -1,8 +1,9 @@
 """LangGraph state graph assembly for the deposition simulator.
 
 Wires together all nodes and conditional edges into the full
-examination loop: setup -> start -> [user_input -> objection_check
--> witness -> update] -> mentor -> save.
+examination loop: setup -> start -> [user_input -> retrieve_context
+-> objection_check -> witness -> consistency_check -> update]
+-> mentor -> save.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from langgraph.graph import END, StateGraph
 from src.graph.edges import has_objection, session_complete
 from src.graph.nodes import (
     check_objection,
+    consistency_check,
     process_user_speech,
     retrieve_context,
     run_mentor,
@@ -49,6 +51,7 @@ def build_deposition_graph(
     g.add_node("retrieve_context", retrieve_context)
     g.add_node("objection_check", check_objection)
     g.add_node("witness", witness_respond)
+    g.add_node("consistency_check", consistency_check)
     g.add_node("update", update_transcript)
     g.add_node("mentor", run_mentor)
     g.add_node("save", save_session)
@@ -73,7 +76,8 @@ def build_deposition_graph(
         },
     )
 
-    g.add_edge("witness", "update")
+    g.add_edge("witness", "consistency_check")
+    g.add_edge("consistency_check", "update")
 
     # --- Loop or end ---
     g.add_conditional_edges(

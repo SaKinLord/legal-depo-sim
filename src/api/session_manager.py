@@ -53,6 +53,7 @@ class SessionManager:
         case_id: str = "default",
         difficulty: str = "junior",
         max_turns: int = 10,
+        persona_id: str = "hostile_cfo",
     ) -> dict:
         """Start a new deposition session.
 
@@ -63,6 +64,7 @@ class SessionManager:
             case_id: Case file identifier for document retrieval.
             difficulty: Scenario difficulty level.
             max_turns: Maximum examination turns before auto-complete.
+            persona_id: Witness persona identifier.
 
         Returns:
             Dict with session_id and opening witness greeting.
@@ -84,6 +86,7 @@ class SessionManager:
             "case_id": case_id,
             "difficulty": difficulty,
             "max_turns": max_turns,
+            "persona_id": persona_id,
             "transcript": [],
             "cited_exhibits": [],
         }

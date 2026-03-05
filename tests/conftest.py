@@ -34,6 +34,7 @@ def sample_state() -> dict:
     return {
         "session_id": "test-session-001",
         "case_id": "test-case-001",
+        "persona_id": "hostile_cfo",
         "difficulty": "junior",
         "max_turns": 5,
         "turn_count": 0,
@@ -44,6 +45,7 @@ def sample_state() -> dict:
         "objection_ruling": None,
         "retrieved_docs": [],
         "rag_chunks": [],
+        "consistency_flags": [],
         "mentor_feedback": None,
         "scores": None,
         "session_status": "active",

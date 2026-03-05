@@ -97,6 +97,7 @@ class DepositionState(TypedDict, total=False):
     # --- Session ---
     session_id: str
     case_id: str
+    persona_id: str
     witness_persona: PersonaConfig
     difficulty: Literal["junior", "mid", "senior"]
 
@@ -107,11 +108,15 @@ class DepositionState(TypedDict, total=False):
     current_speaker: Literal["user", "witness", "counsel"]
     is_objection_pending: bool
     objection_ruling: Literal["sustained", "overruled"] | None
+    objection_detail: ObjectionDetail | None
 
     # --- Document context ---
     retrieved_docs: list[DocChunk]
     rag_chunks: list[DocChunk]
     cited_exhibits: Annotated[list[str], operator.add]
+
+    # --- Consistency (populated by consistency_check node) ---
+    consistency_flags: Annotated[list[dict], operator.add]
 
     # --- Scoring (populated post-session by Mentor agent) ---
     mentor_feedback: MentorFeedback | None

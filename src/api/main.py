@@ -38,6 +38,7 @@ class SessionStartRequest(BaseModel):
     case_id: str = "default"
     difficulty: Literal["junior", "mid", "senior"] = "junior"
     max_turns: int = Field(default=10, ge=1, le=50)
+    persona_id: str = "hostile_cfo"
 
 
 class SessionStartResponse(BaseModel):
@@ -197,6 +198,7 @@ async def start_session(
         case_id=body.case_id,
         difficulty=body.difficulty,
         max_turns=body.max_turns,
+        persona_id=body.persona_id,
     )
     return SessionStartResponse(**result)
 
