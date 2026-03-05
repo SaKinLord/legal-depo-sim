@@ -14,6 +14,8 @@ dependencies = [
     "sentence-transformers>=3.0.0",
     "weaviate-client>=4.9.0",
     "mcp>=1.0.0",
+    "deepgram-sdk>=3.0.0",
+    "elevenlabs>=1.0.0",
 ]
 
 [project.optional-dependencies]

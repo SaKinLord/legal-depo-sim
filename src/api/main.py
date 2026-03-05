@@ -1,7 +1,7 @@
 """FastAPI gateway for the deposition simulator.
 
-Exposes REST endpoints for session lifecycle management.
-Voice pipeline WebSocket endpoints will be added in Phase 3.
+Exposes REST endpoints for session lifecycle management and a
+WebSocket endpoint for voice/text duplex communication.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 import structlog
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,8 @@ from src.api.session_manager import (
     SessionManager,
     SessionNotFoundError,
 )
+from src.voice.config import load_voice_config
+from src.voice.websocket_handler import handle_websocket
 
 logger = structlog.get_logger()
 
@@ -104,7 +106,7 @@ class HealthResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: load env, create session manager. Shutdown: log."""
+    """Startup: load env, create session manager + voice config. Shutdown: log."""
     load_dotenv()
     logger.info(
         "api_startup",
@@ -112,6 +114,7 @@ async def lifespan(app: FastAPI):
         port=os.environ.get("API_PORT", "8080"),
     )
     app.state.session_manager = SessionManager()
+    app.state.voice_config = load_voice_config()
     yield
     logger.info("api_shutdown")
 
@@ -257,3 +260,27 @@ async def end_session(
     """
     result = await sm.end_session(session_id)
     return EndSessionResponse(**result)
+
+
+# ---------------------------------------------------------------------------
+# WebSocket endpoint — voice/text duplex
+# ---------------------------------------------------------------------------
+
+
+@app.websocket("/session/{session_id}/voice")
+async def voice_endpoint(
+    websocket: WebSocket,
+    session_id: str,
+) -> None:
+    """WebSocket endpoint for voice or text duplex communication.
+
+    Requires an existing session (created via POST /session/start).
+    Supports both voice (base64 audio) and text input modes.
+    Falls back to text-only if voice API keys are not configured.
+    """
+    await websocket.accept()
+
+    sm: SessionManager = websocket.app.state.session_manager
+    vc = websocket.app.state.voice_config
+
+    await handle_websocket(websocket, session_id, sm, vc)
