@@ -14,7 +14,7 @@ import structlog
 
 from src.agents.counsel import CounselAction, OpposingCounsel
 from src.agents.mentor import DepositionMentor
-from src.agents.persona_engine import PersonaEngine, WitnessPersona
+from src.agents.persona_engine import PersonaEngine
 from src.classifier.consistency_checker import ConsistencyChecker
 from src.classifier.objection_model import ObjectionClassifier
 from src.graph.state import DepositionState, DocChunk

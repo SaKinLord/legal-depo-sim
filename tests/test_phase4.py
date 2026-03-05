@@ -14,8 +14,8 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from src.agents.counsel import CounselAction, OpposingCounsel
-from src.agents.persona_engine import PersonaEngine, WitnessPersona
-from src.classifier.config import CLASSIFIER_DEVICE, CLASSIFIER_MODEL, OBJECTION_THRESHOLD
+from src.agents.persona_engine import PersonaEngine
+from src.classifier.config import CLASSIFIER_DEVICE, CLASSIFIER_MODEL
 from src.classifier.consistency_checker import ConsistencyChecker, ConsistencyResult
 from src.classifier.objection_model import (
     CANDIDATE_LABELS,
@@ -34,7 +34,7 @@ def _make_mock_pipeline(top_label: str = "leading", top_score: float = 0.85):
     """Return a mock transformers pipeline that returns a fixed result."""
     mock_pipe = MagicMock()
     mock_pipe.return_value = {
-        "labels": [top_label] + [l for l in CANDIDATE_LABELS if l != top_label],
+        "labels": [top_label] + [lbl for lbl in CANDIDATE_LABELS if lbl != top_label],
         "scores": [top_score] + [0.01] * (len(CANDIDATE_LABELS) - 1),
     }
     return mock_pipe
@@ -52,7 +52,7 @@ class TestObjectionClassifier:
     def test_classifier_init(self, mock_pipeline_factory):
         """ObjectionClassifier initializes with CPU device."""
         mock_pipeline_factory.return_value = _make_mock_pipeline()
-        clf = ObjectionClassifier()
+        _clf = ObjectionClassifier()
         mock_pipeline_factory.assert_called_once_with(
             "zero-shot-classification",
             model=CLASSIFIER_MODEL,
@@ -346,7 +346,6 @@ class TestConsistencyChecker:
 
     def test_consistency_cpu_only(self):
         """Embedder runs on CPU (device config check)."""
-        from src.classifier.consistency_checker import get_embedder
         from src.rag.embedder import _MODEL_NAME
         # The embedder is configured with device="cpu" in src/rag/embedder.py
         assert _MODEL_NAME == "all-MiniLM-L6-v2"
@@ -465,7 +464,7 @@ class TestGraphIntegration:
 
         from src.graph.nodes import witness_respond
 
-        result = await witness_respond(sample_state)
+        _result = await witness_respond(sample_state)
 
         # Verify the LLM was called
         mock_llm.ainvoke.assert_called_once()

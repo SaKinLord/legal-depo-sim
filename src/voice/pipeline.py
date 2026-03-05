@@ -7,15 +7,13 @@ graceful text-only fallback.
 
 from __future__ import annotations
 
-import asyncio
 import base64
-from typing import Any
 
 import structlog
 from starlette.websockets import WebSocket
 
 from src.api.session_manager import SessionManager
-from src.voice.config import VoiceConfig, VoiceConfigError
+from src.voice.config import VoiceConfig
 from src.voice.voice_session import VoiceSession, create_voice_session
 
 logger = structlog.get_logger()

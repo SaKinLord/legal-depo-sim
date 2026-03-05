@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -156,5 +155,5 @@ class TestCodeQuality:
                 rel = py_file.relative_to(PROJECT_ROOT)
                 hits.append(f"{rel}: '{match.group()}'")
         assert not hits, (
-            f"Phantom tech references found in source:\n" + "\n".join(hits)
+            "Phantom tech references found in source:\n" + "\n".join(hits)
         )

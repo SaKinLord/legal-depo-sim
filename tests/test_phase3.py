@@ -28,14 +28,14 @@ for _name in (
 # Normal imports
 # ---------------------------------------------------------------------------
 
-import io
-import wave
-from unittest.mock import AsyncMock, MagicMock, patch
+import io  # noqa: E402
+import wave  # noqa: E402
+from unittest.mock import AsyncMock, MagicMock, patch  # noqa: E402
 
-import numpy as np
-import pytest
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
 
-from src.voice.config import VoiceConfig, VoiceConfigError
+from src.voice.config import VoiceConfig, VoiceConfigError  # noqa: E402
 
 
 # ---------------------------------------------------------------------------

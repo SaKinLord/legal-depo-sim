@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
-import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -30,7 +29,7 @@ class TestMLflowTracking:
         """DepositionTracker creates/gets the MLflow experiment on init."""
         from ml.tracking import DepositionTracker
 
-        tracker = DepositionTracker(experiment_name="test-exp")
+        _tracker = DepositionTracker(experiment_name="test-exp")
         mock_mlflow.set_tracking_uri.assert_called_once()
         mock_mlflow.set_experiment.assert_called_once_with("test-exp")
 

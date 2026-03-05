@@ -10,17 +10,16 @@ the system works text-only when API keys are not set.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 import structlog
 
-from src.voice.config import VoiceConfig, VoiceConfigError
+from src.voice.config import VoiceConfig
 
 if TYPE_CHECKING:
-    from src.voice.stt_client import DeepgramSTTClient
-    from src.voice.tts_client import ElevenLabsTTSClient
+    pass
 
 logger = structlog.get_logger()
 

@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 import structlog
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 

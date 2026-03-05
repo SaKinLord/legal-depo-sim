@@ -155,7 +155,7 @@ class DepositionMentor:
                     f"- Turn {flag.get('turn', '?')}: "
                     f"score={flag.get('score', '?')}"
                 )
-            flags_text = f"\nConsistency issues detected:\n" + "\n".join(flag_lines)
+            flags_text = "\nConsistency issues detected:\n" + "\n".join(flag_lines)
 
         return (
             f"Transcript:\n{transcript_text}\n\n"
