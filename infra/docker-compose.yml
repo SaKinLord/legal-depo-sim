@@ -1,0 +1,75 @@
+# Legal Deposition Simulator — Docker Compose
+#
+# Architecture split:
+#   - "api" service: FastAPI gateway, containerized (no GPU needed)
+#   - "llm" service: llama-server MUST run on the host for direct GPU access
+#     (GTX 1650, 4GB VRAM). See the commented-out section below for a
+#     containerized alternative if you have nvidia-container-toolkit installed.
+#
+# Usage:
+#   1. Start llama-server on host:  bash serving/start_server.sh
+#   2. Start API container:         docker compose -f infra/docker-compose.yml up
+#
+# The API container connects to llama-server on the host via host.docker.internal
+# (Docker Desktop) or via the bridge network gateway IP (Linux).
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    ports:
+      - "8080:8080"
+    env_file:
+      - ../.env
+    environment:
+      # Override LLM_BASE_URL to reach llama-server running on the host.
+      # host.docker.internal works on Docker Desktop (Windows/Mac).
+      # On Linux, use the bridge gateway IP (typically 172.17.0.1) or
+      # add `extra_hosts: ["host.docker.internal:host-gateway"]` below.
+      - LLM_BASE_URL=http://host.docker.internal:8000/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - depo-net
+
+  # -----------------------------------------------------------------------
+  # LLM server (llama-server) — commented out by default
+  #
+  # Requires nvidia-container-toolkit installed on the host.
+  # Uncomment this section if you prefer running llama-server in a
+  # container instead of directly on the host.
+  #
+  # If using this, change api.environment.LLM_BASE_URL to:
+  #   LLM_BASE_URL=http://llm:8000/v1
+  # -----------------------------------------------------------------------
+  #
+  # llm:
+  #   image: ghcr.io/ggerganov/llama.cpp:server-cuda
+  #   ports:
+  #     - "8000:8000"
+  #   volumes:
+  #     - ../serving/models:/models:ro
+  #   command: >
+  #     --model /models/qwen3.5-0.8b-q4_k_m.gguf
+  #     --host 0.0.0.0
+  #     --port 8000
+  #     --n-gpu-layers 99
+  #     --ctx-size 2048
+  #     --threads 4
+  #     --flash-attn
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   restart: unless-stopped
+  #   networks:
+  #     - depo-net
+
+networks:
+  depo-net:
+    driver: bridge

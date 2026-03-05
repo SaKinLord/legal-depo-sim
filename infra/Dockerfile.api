@@ -1,0 +1,27 @@
+# API server image for the Legal Deposition Simulator
+#
+# This image runs the FastAPI gateway ONLY.
+# The llama-server (LLM) runs separately on the host for direct GPU access.
+#
+# Build:  docker build -f infra/Dockerfile.api -t legal-depo-api .
+# Run:    docker run -p 8080:8080 --env-file .env legal-depo-api
+
+FROM python:3.11-slim AS base
+
+# Prevent Python from writing .pyc files and enable unbuffered output
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# --- Dependencies (cached layer) ---
+COPY pyproject.toml ./
+RUN pip install --no-cache-dir . \
+    && rm -rf /root/.cache/pip
+
+# --- Application code ---
+COPY src/ ./src/
+
+EXPOSE 8080
+
+CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8080"]

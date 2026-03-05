@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# Models (Hayati: 0.8B modelini git'e yüklememek için)
+serving/models/
+*.gguf
+
+# Claude Code
+.claude/session/
