@@ -186,8 +186,7 @@ async def list_tools() -> list[Tool]:
                     "updates": {
                         "type": "object",
                         "description": (
-                            "Key-value pairs to update (e.g. "
-                            '{"cooperativeness": 0.1})'
+                            'Key-value pairs to update (e.g. {"cooperativeness": 0.1})'
                         ),
                     },
                 },
@@ -259,11 +258,13 @@ async def _handle_load_persona(args: dict) -> list[TextContent]:
     persona = _get_persona(persona_id)
 
     if persona is None:
-        return [_error(
-            f"Persona not found: {persona_id}. Available: "
-            f"{', '.join(sorted(PERSONAS.keys()))}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Persona not found: {persona_id}. Available: "
+                f"{', '.join(sorted(PERSONAS.keys()))}",
+                "NOT_FOUND",
+            )
+        ]
 
     logger.info("load_persona", persona_id=persona_id)
     return [TextContent(type="text", text=json.dumps(persona))]
@@ -275,24 +276,30 @@ async def _handle_update_state(args: dict) -> list[TextContent]:
     updates = args["updates"]
 
     if persona_id not in PERSONAS:
-        return [_error(
-            f"Persona not found: {persona_id}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Persona not found: {persona_id}",
+                "NOT_FOUND",
+            )
+        ]
 
     if persona_id not in _persona_states:
         _persona_states[persona_id] = {}
     _persona_states[persona_id].update(updates)
 
     logger.info("update_state", persona_id=persona_id, updates=list(updates.keys()))
-    return [TextContent(
-        type="text",
-        text=json.dumps({
-            "persona_id": persona_id,
-            "updated_fields": list(updates.keys()),
-            "status": "ok",
-        }),
-    )]
+    return [
+        TextContent(
+            type="text",
+            text=json.dumps(
+                {
+                    "persona_id": persona_id,
+                    "updated_fields": list(updates.keys()),
+                    "status": "ok",
+                }
+            ),
+        )
+    ]
 
 
 async def _handle_knowledge_boundary(args: dict) -> list[TextContent]:
@@ -301,10 +308,12 @@ async def _handle_knowledge_boundary(args: dict) -> list[TextContent]:
     persona = _get_persona(persona_id)
 
     if persona is None:
-        return [_error(
-            f"Persona not found: {persona_id}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Persona not found: {persona_id}",
+                "NOT_FOUND",
+            )
+        ]
 
     boundary = persona.get("knowledge_boundary", {})
     response = {

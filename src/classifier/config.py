@@ -9,12 +9,8 @@ from __future__ import annotations
 import os
 
 
-CLASSIFIER_MODEL: str = os.environ.get(
-    "CLASSIFIER_MODEL", "microsoft/deberta-v3-base"
-)
+CLASSIFIER_MODEL: str = os.environ.get("CLASSIFIER_MODEL", "microsoft/deberta-v3-base")
 
 CLASSIFIER_DEVICE: str = os.environ.get("CLASSIFIER_DEVICE", "cpu")
 
-OBJECTION_THRESHOLD: float = float(
-    os.environ.get("OBJECTION_THRESHOLD", "0.7")
-)
+OBJECTION_THRESHOLD: float = float(os.environ.get("OBJECTION_THRESHOLD", "0.7"))

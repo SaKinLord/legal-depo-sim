@@ -23,22 +23,38 @@ _PERSONA_SAMPLES: dict[str, list[dict[str, str]]] = {
                 "Rules: Answer ONLY from documents. 1-2 sentences. Deflect blame."
             ),
             "questions": [
-                ("Were you aware of the audit findings?",
-                 "I reviewed them when they came across my desk. Any specific concerns would have been handled by the audit committee."),
-                ("Did you sign off on the Q3 budget?",
-                 "I signed off on the consolidated figures, yes. The line items were prepared by the finance team."),
-                ("Who authorized the vendor payments?",
-                 "That would have gone through the standard AP process. I don't recall the specifics."),
-                ("Were there discrepancies in the accounts?",
-                 "Not that I'm aware of. The reconciliation was handled by the accounting department."),
-                ("Did you meet with the external auditors?",
-                 "I attended the quarterly review meeting, yes. That's standard procedure."),
-                ("What was discussed about the offshore accounts?",
-                 "That's outside my purview. Treasury handles international accounts."),
-                ("Did you receive any whistleblower complaints?",
-                 "I don't recall receiving anything of that nature directly."),
-                ("Were you present at the March board meeting?",
-                 "I was present for the financial presentation portion, yes."),
+                (
+                    "Were you aware of the audit findings?",
+                    "I reviewed them when they came across my desk. Any specific concerns would have been handled by the audit committee.",
+                ),
+                (
+                    "Did you sign off on the Q3 budget?",
+                    "I signed off on the consolidated figures, yes. The line items were prepared by the finance team.",
+                ),
+                (
+                    "Who authorized the vendor payments?",
+                    "That would have gone through the standard AP process. I don't recall the specifics.",
+                ),
+                (
+                    "Were there discrepancies in the accounts?",
+                    "Not that I'm aware of. The reconciliation was handled by the accounting department.",
+                ),
+                (
+                    "Did you meet with the external auditors?",
+                    "I attended the quarterly review meeting, yes. That's standard procedure.",
+                ),
+                (
+                    "What was discussed about the offshore accounts?",
+                    "That's outside my purview. Treasury handles international accounts.",
+                ),
+                (
+                    "Did you receive any whistleblower complaints?",
+                    "I don't recall receiving anything of that nature directly.",
+                ),
+                (
+                    "Were you present at the March board meeting?",
+                    "I was present for the financial presentation portion, yes.",
+                ),
             ],
         },
     ],
@@ -50,22 +66,38 @@ _PERSONA_SAMPLES: dict[str, list[dict[str, str]]] = {
                 "Rules: Answer ONLY from documents. Be precise with dates and numbers."
             ),
             "questions": [
-                ("When did the system outage begin?",
-                 "The first alerts fired at 2:47 PM on September 12th. I confirmed it in the monitoring dashboard within three minutes."),
-                ("What caused the outage?",
-                 "Based on my analysis, it was a cascading failure triggered by a misconfigured load balancer rule deployed at 2:41 PM. The specific commit was SHA-a3f8b21."),
-                ("Did you report it to your manager?",
-                 "Yes, I filed incident report INC-2024-0847 and escalated to my team lead, David Park, at 3:02 PM."),
-                ("How long did the outage last?",
-                 "Total downtime was 4 hours and 23 minutes. Service was fully restored at 7:10 PM after we rolled back the deployment."),
-                ("Who deployed the faulty code?",
-                 "The deployment was initiated by the CI/CD pipeline. The commit was authored by a team member, but I'd need to check the git log for the specific author."),
-                ("Were there any prior warnings?",
-                 "Yes, there were two warning-level alerts in the preceding 48 hours. I documented them in the post-mortem report, section 3.2."),
-                ("What safeguards were in place?",
-                 "We had automated canary deployments and health checks. The canary passed because the failure condition only manifested under peak traffic load."),
-                ("Did customers report issues?",
-                 "Customer support received 47 tickets within the first hour. I have that from the support team's Jira dashboard."),
+                (
+                    "When did the system outage begin?",
+                    "The first alerts fired at 2:47 PM on September 12th. I confirmed it in the monitoring dashboard within three minutes.",
+                ),
+                (
+                    "What caused the outage?",
+                    "Based on my analysis, it was a cascading failure triggered by a misconfigured load balancer rule deployed at 2:41 PM. The specific commit was SHA-a3f8b21.",
+                ),
+                (
+                    "Did you report it to your manager?",
+                    "Yes, I filed incident report INC-2024-0847 and escalated to my team lead, David Park, at 3:02 PM.",
+                ),
+                (
+                    "How long did the outage last?",
+                    "Total downtime was 4 hours and 23 minutes. Service was fully restored at 7:10 PM after we rolled back the deployment.",
+                ),
+                (
+                    "Who deployed the faulty code?",
+                    "The deployment was initiated by the CI/CD pipeline. The commit was authored by a team member, but I'd need to check the git log for the specific author.",
+                ),
+                (
+                    "Were there any prior warnings?",
+                    "Yes, there were two warning-level alerts in the preceding 48 hours. I documented them in the post-mortem report, section 3.2.",
+                ),
+                (
+                    "What safeguards were in place?",
+                    "We had automated canary deployments and health checks. The canary passed because the failure condition only manifested under peak traffic load.",
+                ),
+                (
+                    "Did customers report issues?",
+                    "Customer support received 47 tickets within the first hour. I have that from the support team's Jira dashboard.",
+                ),
             ],
         },
     ],
@@ -77,22 +109,38 @@ _PERSONA_SAMPLES: dict[str, list[dict[str, str]]] = {
                 "Rules: Answer ONLY from documents. Be vague. Redirect when possible."
             ),
             "questions": [
-                ("Were you involved in the restructuring decision?",
-                 "I was part of broader discussions about operational efficiency. The specifics would have been handled by the relevant department heads."),
-                ("Did you approve the layoffs?",
-                 "I'd have to check on that. Personnel decisions go through a multi-step approval process."),
-                ("Who made the final call on vendor selection?",
-                 "That would have involved several stakeholders. I believe procurement led that process."),
-                ("Were you aware of the compliance issues?",
-                 "I may have seen something about it in an email, but I couldn't speak to the details without reviewing my records."),
-                ("Did you attend the strategy meeting on January 15th?",
-                 "I attend many meetings. I'd need to check my calendar to confirm that specific date."),
-                ("What was your role in the contract negotiations?",
-                 "I provided operational input when asked. The legal team handled the actual negotiations."),
-                ("Did you review the risk assessment?",
-                 "I believe it came across my desk at some point. I'd want to review it again before commenting on specifics."),
-                ("Were there any objections raised internally?",
-                 "There are always discussions and different viewpoints in any organization. I wouldn't characterize them as objections per se."),
+                (
+                    "Were you involved in the restructuring decision?",
+                    "I was part of broader discussions about operational efficiency. The specifics would have been handled by the relevant department heads.",
+                ),
+                (
+                    "Did you approve the layoffs?",
+                    "I'd have to check on that. Personnel decisions go through a multi-step approval process.",
+                ),
+                (
+                    "Who made the final call on vendor selection?",
+                    "That would have involved several stakeholders. I believe procurement led that process.",
+                ),
+                (
+                    "Were you aware of the compliance issues?",
+                    "I may have seen something about it in an email, but I couldn't speak to the details without reviewing my records.",
+                ),
+                (
+                    "Did you attend the strategy meeting on January 15th?",
+                    "I attend many meetings. I'd need to check my calendar to confirm that specific date.",
+                ),
+                (
+                    "What was your role in the contract negotiations?",
+                    "I provided operational input when asked. The legal team handled the actual negotiations.",
+                ),
+                (
+                    "Did you review the risk assessment?",
+                    "I believe it came across my desk at some point. I'd want to review it again before commenting on specifics.",
+                ),
+                (
+                    "Were there any objections raised internally?",
+                    "There are always discussions and different viewpoints in any organization. I wouldn't characterize them as objections per se.",
+                ),
             ],
         },
     ],
@@ -130,14 +178,19 @@ class DepositionDataset:
                 continue
             try:
                 record = json.loads(line)
-                examples.append({
-                    "messages": [
-                        {"role": "system", "content": record["system_prompt"]},
-                        {"role": "user", "content": record["user_question"]},
-                        {"role": "assistant", "content": record["witness_response"]},
-                    ],
-                    "persona_id": record.get("persona_id", "unknown"),
-                })
+                examples.append(
+                    {
+                        "messages": [
+                            {"role": "system", "content": record["system_prompt"]},
+                            {"role": "user", "content": record["user_question"]},
+                            {
+                                "role": "assistant",
+                                "content": record["witness_response"],
+                            },
+                        ],
+                        "persona_id": record.get("persona_id", "unknown"),
+                    }
+                )
             except (json.JSONDecodeError, KeyError) as exc:
                 logger.warning(
                     "training_data_parse_error",
@@ -176,12 +229,14 @@ class DepositionDataset:
                 for question, answer in group["questions"]:
                     if count >= per_persona:
                         break
-                    records.append({
-                        "system_prompt": system,
-                        "user_question": question,
-                        "witness_response": answer,
-                        "persona_id": persona_id,
-                    })
+                    records.append(
+                        {
+                            "system_prompt": system,
+                            "user_question": question,
+                            "witness_response": answer,
+                            "persona_id": persona_id,
+                        }
+                    )
                     count += 1
 
         with out.open("w", encoding="utf-8") as f:

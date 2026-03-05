@@ -93,9 +93,7 @@ class TestEmbedder:
             with patch("src.rag.embedder.SentenceTransformer") as mock_st:
                 mock_st.return_value = MagicMock()
                 emb_module.get_embedder()
-                mock_st.assert_called_once_with(
-                    "all-MiniLM-L6-v2", device="cpu"
-                )
+                mock_st.assert_called_once_with("all-MiniLM-L6-v2", device="cpu")
         finally:
             emb_module._EMBEDDER = original
 
@@ -114,9 +112,7 @@ class TestVectorStore:
         mock_client = MagicMock()
         mock_client.collections.exists.return_value = False
 
-        with patch(
-            "weaviate.connect_to_local", return_value=mock_client
-        ):
+        with patch("weaviate.connect_to_local", return_value=mock_client):
             from src.rag.vector_store import VectorStore
 
             store = VectorStore()
@@ -361,9 +357,7 @@ class TestPersonaConfigMCP:
         """load_persona returns correct persona definition for known IDs."""
         from src.mcp_servers.persona_config.server import call_tool
 
-        result = await call_tool(
-            "load_persona", {"persona_id": "hostile_cfo"}
-        )
+        result = await call_tool("load_persona", {"persona_id": "hostile_cfo"})
         data = json.loads(result[0].text)
         assert data["name"] == "Robert Harrington"
         assert data["demeanor"] == "hostile"
@@ -389,9 +383,7 @@ class TestPersonaConfigMCP:
         """load_persona returns error for unknown persona IDs."""
         from src.mcp_servers.persona_config.server import call_tool
 
-        result = await call_tool(
-            "load_persona", {"persona_id": "nonexistent"}
-        )
+        result = await call_tool("load_persona", {"persona_id": "nonexistent"})
         data = json.loads(result[0].text)
         assert "error" in data
         assert data["code"] == "NOT_FOUND"
@@ -423,9 +415,7 @@ class TestScoringRubricMCP:
         """get_rubric returns rubric with four scored dimensions."""
         from src.mcp_servers.scoring_rubric.server import call_tool
 
-        result = await call_tool(
-            "get_rubric", {"practice_area": "litigation"}
-        )
+        result = await call_tool("get_rubric", {"practice_area": "litigation"})
         data = json.loads(result[0].text)
         assert "dimensions" in data
         dims = data["dimensions"]
@@ -514,9 +504,7 @@ class TestTranscriptStoreMCP:
         assert save_data["status"] == "ok"
         assert save_data["turn_count"] == 1
 
-        history_result = await call_tool(
-            "get_history", {"user_id": "user-a"}
-        )
+        history_result = await call_tool("get_history", {"user_id": "user-a"})
         history_data = json.loads(history_result[0].text)
         assert len(history_data["sessions"]) == 1
         assert history_data["sessions"][0]["session_id"] == "test-001"
@@ -533,9 +521,7 @@ class TestTranscriptStoreMCP:
 
         _transcripts.clear()
 
-        result = await call_tool(
-            "get_progress_trend", {"user_id": "unknown-user"}
-        )
+        result = await call_tool("get_progress_trend", {"user_id": "unknown-user"})
         data = json.loads(result[0].text)
         assert data["session_count"] == 0
         assert data["trend"] == "insufficient_data"

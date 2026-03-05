@@ -13,9 +13,7 @@ import wave
 import numpy as np
 
 
-def pcm_to_wav(
-    pcm_bytes: bytes, sample_rate: int = 16000, channels: int = 1
-) -> bytes:
+def pcm_to_wav(pcm_bytes: bytes, sample_rate: int = 16000, channels: int = 1) -> bytes:
     """Convert raw PCM audio bytes to WAV format.
 
     Args:
@@ -52,7 +50,7 @@ def detect_silence(audio_chunk: bytes, threshold_db: float = -40.0) -> bool:
     if len(samples) == 0:
         return True
 
-    rms = np.sqrt(np.mean(samples ** 2))
+    rms = np.sqrt(np.mean(samples**2))
     if rms == 0:
         return True
 
@@ -86,9 +84,7 @@ def get_audio_duration(
         return len(audio_bytes) / (sample_rate * sample_width)
 
 
-def normalize_audio(
-    audio_bytes: bytes, target_db: float = -20.0
-) -> bytes:
+def normalize_audio(audio_bytes: bytes, target_db: float = -20.0) -> bytes:
     """Normalize audio volume to a target dB level.
 
     Args:
@@ -105,7 +101,7 @@ def normalize_audio(
     if len(samples) == 0:
         return audio_bytes
 
-    rms = np.sqrt(np.mean(samples ** 2))
+    rms = np.sqrt(np.mean(samples**2))
     if rms == 0:
         return audio_bytes
 

@@ -254,7 +254,9 @@ async def retrieve_context(state: DepositionState) -> dict:
         store = await _get_vector_store()
         query_vec = embed_query(user_question)
         chunks = await store.search(
-            _COLLECTION_NAME, query_vec, top_k=2,
+            _COLLECTION_NAME,
+            query_vec,
+            top_k=2,
         )
     except Exception:
         logger.warning("retrieve_context_failed", exc_info=True)
@@ -372,10 +374,12 @@ async def witness_respond(state: DepositionState) -> dict:
 
     try:
         llm = get_witness_llm()
-        response = await llm.ainvoke([
-            {"role": "system", "content": system_content},
-            {"role": "user", "content": user_question},
-        ])
+        response = await llm.ainvoke(
+            [
+                {"role": "system", "content": system_content},
+                {"role": "user", "content": user_question},
+            ]
+        )
         witness_text = response.content
     except Exception:
         logger.exception("witness_respond_llm_error")
@@ -398,11 +402,7 @@ async def witness_respond(state: DepositionState) -> dict:
             witness_text = "I don't recall the specifics of that."
 
     # Collect exhibit IDs cited via RAG
-    cited = [
-        c.get("exhibit_id", "")
-        for c in rag_chunks
-        if c.get("exhibit_id")
-    ]
+    cited = [c.get("exhibit_id", "") for c in rag_chunks if c.get("exhibit_id")]
 
     return {
         "current_speaker": "witness",

@@ -65,7 +65,8 @@ def mock_llm():
     )
 
     with patch(
-        "src.graph.nodes.get_witness_llm", return_value=fake_llm,
+        "src.graph.nodes.get_witness_llm",
+        return_value=fake_llm,
     ) as _mock:
         yield fake_llm
 
@@ -85,7 +86,5 @@ async def async_client(mock_llm):
     app.state.session_manager = SessionManager()
 
     transport = ASGITransport(app=app)
-    async with AsyncClient(
-        transport=transport, base_url="http://test"
-    ) as client:
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

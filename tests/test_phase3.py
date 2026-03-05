@@ -125,9 +125,7 @@ class TestSTTClient:
             mock_response = MagicMock()
             mock_response.results = mock_results
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.return_value = (
-                mock_response
-            )
+            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.return_value = mock_response
 
             config = VoiceConfig(deepgram_api_key="test-key")
             client = DeepgramSTTClient(config)
@@ -141,8 +139,8 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = (
-                Exception("401 Unauthorized")
+            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = Exception(
+                "401 Unauthorized"
             )
 
             config = VoiceConfig(deepgram_api_key="bad-key")
@@ -157,8 +155,8 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = (
-                Exception("500 Internal Server Error")
+            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = Exception(
+                "500 Internal Server Error"
             )
 
             config = VoiceConfig(deepgram_api_key="test-key")
@@ -322,9 +320,7 @@ class TestAudioUtils:
             np.mean(np.frombuffer(quiet, dtype=np.int16).astype(float) ** 2)
         )
         normalized_rms = np.sqrt(
-            np.mean(
-                np.frombuffer(normalized, dtype=np.int16).astype(float) ** 2
-            )
+            np.mean(np.frombuffer(normalized, dtype=np.int16).astype(float) ** 2)
         )
         assert normalized_rms != original_rms
 
@@ -416,16 +412,15 @@ class TestVoicePipeline:
         )
 
         # Verify transcript messages were sent via WebSocket
-        sent = [
-            call.args[0] for call in mock_ws.send_json.call_args_list
-        ]
+        sent = [call.args[0] for call in mock_ws.send_json.call_args_list]
         types = [m["type"] for m in sent]
         assert "status" in types
         assert "transcript" in types
 
         # Verify witness transcript was sent
         witness_msgs = [
-            m for m in sent
+            m
+            for m in sent
             if m.get("type") == "transcript" and m.get("role") == "witness"
         ]
         assert len(witness_msgs) == 1
@@ -473,9 +468,7 @@ class TestWebSocket:
         assert resp.status_code == 201
         session_id = resp.json()["session_id"]
 
-        with client.websocket_connect(
-            f"/session/{session_id}/voice"
-        ) as ws:
+        with client.websocket_connect(f"/session/{session_id}/voice") as ws:
             # Initial status: listening
             msg = ws.receive_json()
             assert msg == {"type": "status", "state": "listening"}
@@ -493,10 +486,7 @@ class TestWebSocket:
             assert "status" in types
 
             # Verify witness transcript
-            witness = [
-                m for m in messages
-                if m.get("role") == "witness"
-            ]
+            witness = [m for m in messages if m.get("role") == "witness"]
             assert len(witness) == 1
             assert witness[0]["text"] != ""
 
@@ -510,9 +500,7 @@ class TestWebSocket:
         resp = client.post("/session/start", json={})
         session_id = resp.json()["session_id"]
 
-        with client.websocket_connect(
-            f"/session/{session_id}/voice"
-        ) as ws:
+        with client.websocket_connect(f"/session/{session_id}/voice") as ws:
             msg = ws.receive_json()
             assert msg["type"] == "status"
 
@@ -529,9 +517,7 @@ class TestWebSocket:
         resp = client.post("/session/start", json={})
         session_id = resp.json()["session_id"]
 
-        with client.websocket_connect(
-            f"/session/{session_id}/voice"
-        ) as ws:
+        with client.websocket_connect(f"/session/{session_id}/voice") as ws:
             initial = ws.receive_json()
             assert initial["state"] == "listening"
 
@@ -541,9 +527,7 @@ class TestWebSocket:
             for _ in range(4):
                 messages.append(ws.receive_json())
 
-            statuses = [
-                m for m in messages if m["type"] == "status"
-            ]
+            statuses = [m for m in messages if m["type"] == "status"]
             states = [s["state"] for s in statuses]
 
             assert "processing" in states

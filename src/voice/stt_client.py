@@ -44,9 +44,7 @@ class DeepgramSTTClient:
             config=DeepgramClientOptions(verbose=False),
         )
         self._live_connection: Any = None
-        self._transcript_queue: asyncio.Queue[dict[str, Any]] = (
-            asyncio.Queue()
-        )
+        self._transcript_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._on_transcript: Callable[[str, bool], None] | None = None
         self._on_utterance_end: Callable[[], None] | None = None
         logger.info("stt_client_initialized", model=config.stt_model)
@@ -77,12 +75,7 @@ class DeepgramSTTClient:
                 payload,
                 options,
             )
-            transcript = (
-                response.results
-                .channels[0]
-                .alternatives[0]
-                .transcript
-            )
+            transcript = response.results.channels[0].alternatives[0].transcript
             logger.info(
                 "stt_batch_transcription",
                 length=len(audio_bytes),
@@ -122,9 +115,7 @@ class DeepgramSTTClient:
             vad_events=True,
         )
 
-        self._live_connection = (
-            self._client.listen.asyncwebsocket.v("1")
-        )
+        self._live_connection = self._client.listen.asyncwebsocket.v("1")
         connection = self._live_connection
 
         # Clear the queue for a fresh session
@@ -162,9 +153,7 @@ class DeepgramSTTClient:
                     yield event
 
                     if self._on_transcript and event.get("text"):
-                        self._on_transcript(
-                            event["text"], event.get("is_final", False)
-                        )
+                        self._on_transcript(event["text"], event.get("is_final", False))
                     if self._on_utterance_end and event.get("utterance_end"):
                         self._on_utterance_end()
 
@@ -215,18 +204,18 @@ class DeepgramSTTClient:
     ) -> None:
         """Handle incoming transcript from Deepgram WebSocket."""
         try:
-            transcript = (
-                result.channel.alternatives[0].transcript
-            )
+            transcript = result.channel.alternatives[0].transcript
             is_final = result.is_final
             speech_final = getattr(result, "speech_final", False)
 
             if transcript:
-                await self._transcript_queue.put({
-                    "text": transcript,
-                    "is_final": is_final,
-                    "speech_final": speech_final,
-                })
+                await self._transcript_queue.put(
+                    {
+                        "text": transcript,
+                        "is_final": is_final,
+                        "speech_final": speech_final,
+                    }
+                )
         except (AttributeError, IndexError) as exc:
             logger.warning("stt_transcript_parse_error", error=str(exc))
 
@@ -234,16 +223,16 @@ class DeepgramSTTClient:
         self, _connection: Any, _result: Any, **_kwargs: Any
     ) -> None:
         """Handle utterance end event (silence detected)."""
-        await self._transcript_queue.put({
-            "text": "",
-            "is_final": True,
-            "speech_final": True,
-            "utterance_end": True,
-        })
+        await self._transcript_queue.put(
+            {
+                "text": "",
+                "is_final": True,
+                "speech_final": True,
+                "utterance_end": True,
+            }
+        )
 
-    async def _handle_error(
-        self, _connection: Any, error: Any, **_kwargs: Any
-    ) -> None:
+    async def _handle_error(self, _connection: Any, error: Any, **_kwargs: Any) -> None:
         """Handle Deepgram WebSocket error."""
         logger.error("stt_stream_error", error=str(error))
 

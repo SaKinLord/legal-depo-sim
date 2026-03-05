@@ -192,9 +192,7 @@ async def list_tools() -> list[Tool]:
                 "properties": {
                     "practice_area": {
                         "type": "string",
-                        "description": (
-                            "Practice area: litigation, corporate, ip"
-                        ),
+                        "description": ("Practice area: litigation, corporate, ip"),
                     },
                 },
                 "required": ["practice_area"],
@@ -309,11 +307,13 @@ async def _handle_get_rubric(args: dict) -> list[TextContent]:
     rubric = RUBRICS.get(practice_area)
 
     if rubric is None:
-        return [_error(
-            f"Unknown practice area: {practice_area}. Available: "
-            f"{', '.join(sorted(RUBRICS.keys()))}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Unknown practice area: {practice_area}. Available: "
+                f"{', '.join(sorted(RUBRICS.keys()))}",
+                "NOT_FOUND",
+            )
+        ]
 
     logger.info("get_rubric", practice_area=practice_area)
     return [TextContent(type="text", text=json.dumps(rubric))]
@@ -326,10 +326,12 @@ async def _handle_compute_score(args: dict) -> list[TextContent]:
 
     rubric = RUBRICS.get(practice_area)
     if rubric is None:
-        return [_error(
-            f"Unknown practice area: {practice_area}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Unknown practice area: {practice_area}",
+                "NOT_FOUND",
+            )
+        ]
 
     dimensions = rubric["dimensions"]
     weighted_scores = {}
@@ -361,10 +363,12 @@ async def _handle_generate_feedback(args: dict) -> list[TextContent]:
 
     rubric = RUBRICS.get(practice_area)
     if rubric is None:
-        return [_error(
-            f"Unknown practice area: {practice_area}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Unknown practice area: {practice_area}",
+                "NOT_FOUND",
+            )
+        ]
 
     dimensions = rubric["dimensions"]
     strengths = []
@@ -375,20 +379,24 @@ async def _handle_generate_feedback(args: dict) -> list[TextContent]:
         label = dim_name.replace("_", " ").title()
 
         if score >= 7.0:
-            strengths.append({
-                "dimension": dim_name,
-                "label": label,
-                "score": round(score, 2),
-                "note": f"Strong performance in {dim_config['description'].lower()}",
-            })
+            strengths.append(
+                {
+                    "dimension": dim_name,
+                    "label": label,
+                    "score": round(score, 2),
+                    "note": f"Strong performance in {dim_config['description'].lower()}",
+                }
+            )
         elif score < 5.0:
-            improvements.append({
-                "dimension": dim_name,
-                "label": label,
-                "score": round(score, 2),
-                "note": f"Focus on: {dim_config['description'].lower()}",
-                "criteria": dim_config["criteria"][:2],
-            })
+            improvements.append(
+                {
+                    "dimension": dim_name,
+                    "label": label,
+                    "score": round(score, 2),
+                    "note": f"Focus on: {dim_config['description'].lower()}",
+                    "criteria": dim_config["criteria"][:2],
+                }
+            )
 
     response = {
         "practice_area": practice_area,

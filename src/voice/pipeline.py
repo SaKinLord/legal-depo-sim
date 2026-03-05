@@ -89,9 +89,7 @@ class VoicePipeline:
                 API keys are missing and no text fallback is suitable.
         """
         self._websocket = websocket
-        self._voice_session = create_voice_session(
-            session_id, self.voice_config
-        )
+        self._voice_session = create_voice_session(session_id, self.voice_config)
         self.is_listening = True
         self.current_turn = 0
 
@@ -152,9 +150,7 @@ class VoicePipeline:
 
         # Run the graph turn via SessionManager
         try:
-            result = await self.session_manager.run_turn(
-                session_id, text
-            )
+            result = await self.session_manager.run_turn(session_id, text)
         except Exception as exc:
             logger.error(
                 "voice_turn_error",
@@ -210,9 +206,7 @@ class VoicePipeline:
         logger.info(
             "voice_barge_in",
             session_id=(
-                self._voice_session.session_id
-                if self._voice_session
-                else "unknown"
+                self._voice_session.session_id if self._voice_session else "unknown"
             ),
             turn=self.current_turn,
         )
@@ -256,9 +250,7 @@ class VoicePipeline:
         self._voice_session = None
         self._websocket = None
 
-    async def _synthesize_and_send(
-        self, text: str, speaker: str = "witness"
-    ) -> None:
+    async def _synthesize_and_send(self, text: str, speaker: str = "witness") -> None:
         """Synthesize text to audio and stream via WebSocket.
 
         Args:
@@ -298,10 +290,12 @@ class VoicePipeline:
         if self._websocket is None:
             return
         encoded = base64.b64encode(audio_bytes).decode("ascii")
-        await self._websocket.send_json({
-            "type": "audio",
-            "data": encoded,
-        })
+        await self._websocket.send_json(
+            {
+                "type": "audio",
+                "data": encoded,
+            }
+        )
 
     async def _send_transcript(self, role: str, text: str) -> None:
         """Send a transcript entry to the WebSocket client.
@@ -312,11 +306,13 @@ class VoicePipeline:
         """
         if self._websocket is None:
             return
-        await self._websocket.send_json({
-            "type": "transcript",
-            "role": role,
-            "text": text,
-        })
+        await self._websocket.send_json(
+            {
+                "type": "transcript",
+                "role": role,
+                "text": text,
+            }
+        )
 
     async def _send_status(self, state: str) -> None:
         """Send a status update to the WebSocket client.
@@ -326,10 +322,12 @@ class VoicePipeline:
         """
         if self._websocket is None:
             return
-        await self._websocket.send_json({
-            "type": "status",
-            "state": state,
-        })
+        await self._websocket.send_json(
+            {
+                "type": "status",
+                "state": state,
+            }
+        )
 
     async def _send_objection(self, objection: dict) -> None:
         """Send an objection event to the WebSocket client.
@@ -339,13 +337,15 @@ class VoicePipeline:
         """
         if self._websocket is None:
             return
-        await self._websocket.send_json({
-            "type": "objection",
-            "objection_type": objection.get("type", ""),
-            "ruling": objection.get("ruling", ""),
-            "text": objection.get("text", ""),
-            "rule": objection.get("rule", ""),
-        })
+        await self._websocket.send_json(
+            {
+                "type": "objection",
+                "objection_type": objection.get("type", ""),
+                "ruling": objection.get("ruling", ""),
+                "text": objection.get("text", ""),
+                "rule": objection.get("rule", ""),
+            }
+        )
 
     async def _send_mentor(
         self,
@@ -360,13 +360,15 @@ class VoicePipeline:
         """
         if self._websocket is None:
             return
-        await self._websocket.send_json({
-            "type": "mentor",
-            "feedback": {
-                "scores": scores,
-                "details": feedback,
-            },
-        })
+        await self._websocket.send_json(
+            {
+                "type": "mentor",
+                "feedback": {
+                    "scores": scores,
+                    "details": feedback,
+                },
+            }
+        )
 
     async def _send_error(self, detail: str) -> None:
         """Send an error message to the WebSocket client.
@@ -376,7 +378,9 @@ class VoicePipeline:
         """
         if self._websocket is None:
             return
-        await self._websocket.send_json({
-            "type": "error",
-            "detail": detail,
-        })
+        await self._websocket.send_json(
+            {
+                "type": "error",
+                "detail": detail,
+            }
+        )

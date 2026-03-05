@@ -27,9 +27,16 @@ class TestGraph:
         graph = build_deposition_graph()
         node_names = set(graph.nodes.keys()) - {"__start__"}
         expected = {
-            "setup", "start", "user_input", "retrieve_context",
-            "objection_check", "witness", "consistency_check",
-            "update", "mentor", "save",
+            "setup",
+            "start",
+            "user_input",
+            "retrieve_context",
+            "objection_check",
+            "witness",
+            "consistency_check",
+            "update",
+            "mentor",
+            "save",
         }
         assert node_names == expected
 
@@ -58,11 +65,13 @@ class TestState:
     def test_state_supports_transcript_append(self, sample_state):
         """Transcript list supports appending entries."""
         state: DepositionState = sample_state
-        state["transcript"].append({
-            "speaker": "user",
-            "text": "Were you at the meeting?",
-            "timestamp": "2026-01-01T00:00:00+00:00",
-        })
+        state["transcript"].append(
+            {
+                "speaker": "user",
+                "text": "Were you at the meeting?",
+                "timestamp": "2026-01-01T00:00:00+00:00",
+            }
+        )
         assert len(state["transcript"]) == 1
         assert state["transcript"][0]["speaker"] == "user"
 
@@ -207,13 +216,15 @@ class TestSessionLifecycle:
         """Starting a second session while one is active returns 409."""
         # Start first session
         resp1 = await async_client.post(
-            "/session/start", json={},
+            "/session/start",
+            json={},
         )
         assert resp1.status_code == 201
 
         # Attempt second session
         resp2 = await async_client.post(
-            "/session/start", json={},
+            "/session/start",
+            json={},
         )
         assert resp2.status_code == 409
         assert "detail" in resp2.json()
@@ -234,7 +245,8 @@ class TestSessionLifecycle:
         """Submitting a turn after session ends returns 404."""
         # Start and immediately end
         resp = await async_client.post(
-            "/session/start", json={"max_turns": 5},
+            "/session/start",
+            json={"max_turns": 5},
         )
         session_id = resp.json()["session_id"]
         await async_client.post(f"/session/{session_id}/end")

@@ -20,7 +20,9 @@ from src.graph.state import DepositionState
 
 logger = structlog.get_logger()
 
-_PROMPT_PATH = Path(__file__).resolve().parent.parent / "llm" / "prompts" / "mentor_feedback.txt"
+_PROMPT_PATH = (
+    Path(__file__).resolve().parent.parent / "llm" / "prompts" / "mentor_feedback.txt"
+)
 
 # Default rubric data injected into the prompt
 _DEFAULT_RUBRIC = {
@@ -70,7 +72,8 @@ class DepositionMentor:
         self._system_prompt = _load_system_prompt()
 
     async def generate_feedback(
-        self, state: DepositionState,
+        self,
+        state: DepositionState,
     ) -> MentorFeedback:
         """Analyse the deposition and produce structured feedback.
 
@@ -97,10 +100,12 @@ class DepositionMentor:
         )
 
         try:
-            response = await self._llm.ainvoke([
-                {"role": "system", "content": self._system_prompt},
-                {"role": "user", "content": user_prompt},
-            ])
+            response = await self._llm.ainvoke(
+                [
+                    {"role": "system", "content": self._system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ]
+            )
             raw = response.content
         except Exception:
             logger.exception("mentor_llm_error")
@@ -152,8 +157,7 @@ class DepositionMentor:
             flag_lines = []
             for flag in consistency_flags[:5]:  # cap at 5
                 flag_lines.append(
-                    f"- Turn {flag.get('turn', '?')}: "
-                    f"score={flag.get('score', '?')}"
+                    f"- Turn {flag.get('turn', '?')}: score={flag.get('score', '?')}"
                 )
             flags_text = "\nConsistency issues detected:\n" + "\n".join(flag_lines)
 
@@ -198,9 +202,17 @@ class DepositionMentor:
 
         # Extract scores with validation
         scores: dict[str, int] = {}
-        for key in ("clarity", "strategy", "professionalism", "evidence_use", "overall"):
+        for key in (
+            "clarity",
+            "strategy",
+            "professionalism",
+            "evidence_use",
+            "overall",
+        ):
             val = data.get(key, 5)
-            scores[key] = max(1, min(10, int(val))) if isinstance(val, (int, float)) else 5
+            scores[key] = (
+                max(1, min(10, int(val))) if isinstance(val, (int, float)) else 5
+            )
 
         # Ensure overall is present
         if "overall" not in data:

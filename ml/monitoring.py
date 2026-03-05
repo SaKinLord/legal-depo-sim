@@ -58,9 +58,7 @@ class DriftMonitor:
         ref_path = Path(self._reference_path)
         if ref_path.exists():
             try:
-                self._reference_data = json.loads(
-                    ref_path.read_text(encoding="utf-8")
-                )
+                self._reference_data = json.loads(ref_path.read_text(encoding="utf-8"))
                 logger.info(
                     "reference_data_loaded",
                     samples=len(self._reference_data),
@@ -105,7 +103,8 @@ class DriftMonitor:
 
         # Select numeric columns only
         numeric_cols = [
-            col for col in current_df.columns
+            col
+            for col in current_df.columns
             if current_df[col].dtype in ("float64", "int64", "float32", "int32")
             and col in reference_df.columns
         ]
@@ -164,8 +163,14 @@ class DriftMonitor:
         total_drift = 0.0
 
         for key in numeric_keys:
-            ref_values = [r.get(key, 0) for r in ref if isinstance(r.get(key), (int, float))]
-            cur_values = [c.get(key, 0) for c in current_data if isinstance(c.get(key), (int, float))]
+            ref_values = [
+                r.get(key, 0) for r in ref if isinstance(r.get(key), (int, float))
+            ]
+            cur_values = [
+                c.get(key, 0)
+                for c in current_data
+                if isinstance(c.get(key), (int, float))
+            ]
 
             if not ref_values or not cur_values:
                 continue
@@ -207,8 +212,7 @@ class DriftMonitor:
         consistency_flags = state.get("consistency_flags", [])
 
         objection_count = sum(
-            1 for entry in transcript
-            if entry.get("speaker") == "counsel"
+            1 for entry in transcript if entry.get("speaker") == "counsel"
         )
 
         return {
@@ -234,4 +238,4 @@ def _std(values: list[float], mean: float) -> float:
     if len(values) < 2:
         return 0.0
     variance = sum((v - mean) ** 2 for v in values) / len(values)
-    return variance ** 0.5
+    return variance**0.5

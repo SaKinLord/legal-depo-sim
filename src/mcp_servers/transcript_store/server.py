@@ -165,9 +165,7 @@ async def _handle_save(args: dict) -> list[TextContent]:
         "transcript": transcript,
         "scores": scores,
         "metadata": metadata,
-        "turn_count": len([
-            t for t in transcript if t.get("speaker") == "user"
-        ]),
+        "turn_count": len([t for t in transcript if t.get("speaker") == "user"]),
         "saved_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -179,14 +177,18 @@ async def _handle_save(args: dict) -> list[TextContent]:
         user_id=user_id,
         turns=record["turn_count"],
     )
-    return [TextContent(
-        type="text",
-        text=json.dumps({
-            "session_id": session_id,
-            "status": "ok",
-            "turn_count": record["turn_count"],
-        }),
-    )]
+    return [
+        TextContent(
+            type="text",
+            text=json.dumps(
+                {
+                    "session_id": session_id,
+                    "status": "ok",
+                    "turn_count": record["turn_count"],
+                }
+            ),
+        )
+    ]
 
 
 async def _handle_get_history(args: dict) -> list[TextContent]:
@@ -194,10 +196,7 @@ async def _handle_get_history(args: dict) -> list[TextContent]:
     user_id = args["user_id"]
     limit = args.get("limit", 10)
 
-    sessions = [
-        t for t in _transcripts.values()
-        if t["user_id"] == user_id
-    ]
+    sessions = [t for t in _transcripts.values() if t["user_id"] == user_id]
     sessions.sort(key=lambda s: s.get("saved_at", ""), reverse=True)
     sessions = sessions[:limit]
 
@@ -213,10 +212,12 @@ async def _handle_get_history(args: dict) -> list[TextContent]:
     ]
 
     logger.info("get_history", user_id=user_id, sessions=len(summaries))
-    return [TextContent(
-        type="text",
-        text=json.dumps({"user_id": user_id, "sessions": summaries}),
-    )]
+    return [
+        TextContent(
+            type="text",
+            text=json.dumps({"user_id": user_id, "sessions": summaries}),
+        )
+    ]
 
 
 async def _handle_progress_trend(args: dict) -> list[TextContent]:
@@ -224,21 +225,24 @@ async def _handle_progress_trend(args: dict) -> list[TextContent]:
     user_id = args["user_id"]
 
     sessions = [
-        t for t in _transcripts.values()
-        if t["user_id"] == user_id and t.get("scores")
+        t for t in _transcripts.values() if t["user_id"] == user_id and t.get("scores")
     ]
     sessions.sort(key=lambda s: s.get("saved_at", ""))
 
     if not sessions:
-        return [TextContent(
-            type="text",
-            text=json.dumps({
-                "user_id": user_id,
-                "session_count": 0,
-                "trend": "insufficient_data",
-                "dimension_averages": {},
-            }),
-        )]
+        return [
+            TextContent(
+                type="text",
+                text=json.dumps(
+                    {
+                        "user_id": user_id,
+                        "session_count": 0,
+                        "trend": "insufficient_data",
+                        "dimension_averages": {},
+                    }
+                ),
+            )
+        ]
 
     # Compute per-dimension averages
     dimension_sums: dict[str, float] = {}

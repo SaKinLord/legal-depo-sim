@@ -121,9 +121,7 @@ async def list_tools() -> list[Tool]:
                     },
                     "metadata": {
                         "type": "object",
-                        "description": (
-                            "Document metadata — must include source_doc"
-                        ),
+                        "description": ("Document metadata — must include source_doc"),
                         "properties": {
                             "source_doc": {"type": "string"},
                             "exhibit_id": {"type": "string"},

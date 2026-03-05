@@ -65,9 +65,7 @@ class ElevenLabsTTSClient:
         """
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
-                audio = await asyncio.to_thread(
-                    self._generate_audio, text
-                )
+                audio = await asyncio.to_thread(self._generate_audio, text)
                 logger.info(
                     "tts_synthesize",
                     text_length=len(text),
@@ -79,8 +77,7 @@ class ElevenLabsTTSClient:
                 if exc.status_code == 401:
                     logger.error("tts_auth_error")
                     raise PermissionError(
-                        "ElevenLabs authentication failed. "
-                        "Check ELEVENLABS_API_KEY."
+                        "ElevenLabs authentication failed. Check ELEVENLABS_API_KEY."
                     ) from exc
                 if exc.status_code == 429:
                     delay = _RETRY_BASE_DELAY * (2 ** (attempt - 1))
@@ -96,22 +93,14 @@ class ElevenLabsTTSClient:
                     status=exc.status_code,
                     error=str(exc),
                 )
-                raise RuntimeError(
-                    f"ElevenLabs API error: {exc}"
-                ) from exc
+                raise RuntimeError(f"ElevenLabs API error: {exc}") from exc
             except Exception as exc:
                 logger.error("tts_synthesize_error", error=str(exc))
-                raise RuntimeError(
-                    f"TTS synthesis failed: {exc}"
-                ) from exc
+                raise RuntimeError(f"TTS synthesis failed: {exc}") from exc
 
-        raise RuntimeError(
-            f"TTS synthesis failed after {_MAX_RETRIES} retries"
-        )
+        raise RuntimeError(f"TTS synthesis failed after {_MAX_RETRIES} retries")
 
-    async def synthesize_stream(
-        self, text: str
-    ) -> AsyncGenerator[bytes, None]:
+    async def synthesize_stream(self, text: str) -> AsyncGenerator[bytes, None]:
         """Stream audio bytes for low-latency playback.
 
         Args:
@@ -124,9 +113,7 @@ class ElevenLabsTTSClient:
 
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
-                chunks = await asyncio.to_thread(
-                    self._generate_audio_stream, text
-                )
+                chunks = await asyncio.to_thread(self._generate_audio_stream, text)
                 logger.info(
                     "tts_stream_started",
                     text_length=len(text),
@@ -144,8 +131,7 @@ class ElevenLabsTTSClient:
                 if exc.status_code == 401:
                     logger.error("tts_auth_error")
                     raise PermissionError(
-                        "ElevenLabs authentication failed. "
-                        "Check ELEVENLABS_API_KEY."
+                        "ElevenLabs authentication failed. Check ELEVENLABS_API_KEY."
                     ) from exc
                 if exc.status_code == 429 and attempt < _MAX_RETRIES:
                     delay = _RETRY_BASE_DELAY * (2 ** (attempt - 1))
@@ -156,9 +142,7 @@ class ElevenLabsTTSClient:
                     )
                     await asyncio.sleep(delay)
                     continue
-                raise RuntimeError(
-                    f"ElevenLabs API error: {exc}"
-                ) from exc
+                raise RuntimeError(f"ElevenLabs API error: {exc}") from exc
 
     async def stop_stream(self) -> None:
         """Cancel the active TTS stream (barge-in support)."""
@@ -181,13 +165,8 @@ class ElevenLabsTTSClient:
             List of dicts with voice_id and name.
         """
         try:
-            response = await asyncio.to_thread(
-                self._client.voices.get_all
-            )
-            voices = [
-                {"voice_id": v.voice_id, "name": v.name}
-                for v in response.voices
-            ]
+            response = await asyncio.to_thread(self._client.voices.get_all)
+            voices = [{"voice_id": v.voice_id, "name": v.name} for v in response.voices]
             logger.info("tts_voices_listed", count=len(voices))
             return voices
         except Exception as exc:

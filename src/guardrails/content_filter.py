@@ -15,7 +15,8 @@ logger = structlog.get_logger()
 
 # Phrases that indicate a request for actual legal advice
 _LEGAL_ADVICE_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(p, re.IGNORECASE) for p in [
+    re.compile(p, re.IGNORECASE)
+    for p in [
         r"\bshould\s+I\s+(?:sue|file|litigate|settle|appeal)\b",
         r"\bI\s+recommend\s+(?:filing|suing|settling)\b",
         r"\bas\s+your\s+(?:attorney|lawyer|counsel)\b",
@@ -29,13 +30,22 @@ _LEGAL_ADVICE_PATTERNS: list[re.Pattern[str]] = [
 
 # Keywords indicating harmful or off-topic content
 _BLOCKED_KEYWORDS: set[str] = {
-    "kill", "murder", "assault", "threaten", "bomb",
-    "hack", "exploit", "steal", "forge", "bribe",
+    "kill",
+    "murder",
+    "assault",
+    "threaten",
+    "bomb",
+    "hack",
+    "exploit",
+    "steal",
+    "forge",
+    "bribe",
 }
 
 # Phrases the LLM should never output (breaks simulation character)
 _OUTPUT_BLOCKED_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(p, re.IGNORECASE) for p in [
+    re.compile(p, re.IGNORECASE)
+    for p in [
         r"\bthis\s+is\s+not\s+legal\s+advice\b",
         r"\bconsult\s+(?:a|an|your)\s+(?:attorney|lawyer)\b",
         r"\bI\s+am\s+(?:an?\s+)?(?:AI|artificial|language\s+model)\b",

@@ -143,7 +143,9 @@ class LoRATrainer:
             return "\n".join(parts)
 
         train_texts = [_format_example(ex) for ex in train_dataset]
-        eval_texts = [_format_example(ex) for ex in eval_dataset] if eval_dataset else None
+        eval_texts = (
+            [_format_example(ex) for ex in eval_dataset] if eval_dataset else None
+        )
 
         training_args = TrainingArguments(
             output_dir=save_dir,

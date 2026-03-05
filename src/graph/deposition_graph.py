@@ -70,9 +70,9 @@ def build_deposition_graph(
         "objection_check",
         has_objection,
         {
-            "sustained": "update",   # log objection, skip witness, re-ask
+            "sustained": "update",  # log objection, skip witness, re-ask
             "overruled": "witness",  # objection denied, witness answers
-            "none": "witness",       # no objection, witness answers
+            "none": "witness",  # no objection, witness answers
         },
     )
 

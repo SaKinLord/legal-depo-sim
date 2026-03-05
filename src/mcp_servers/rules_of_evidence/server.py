@@ -323,8 +323,7 @@ OBJECTION_TYPES: dict[str, dict] = {
         "rule_number": "611(a)",
         "title": "Control by the Court",
         "explanation": (
-            "The question assumes facts that have not been established "
-            "in evidence."
+            "The question assumes facts that have not been established in evidence."
         ),
     },
     "argumentative": {
@@ -427,9 +426,7 @@ async def list_tools() -> list[Tool]:
                 "properties": {
                     "rule_number": {
                         "type": "string",
-                        "description": (
-                            "FRE rule number, e.g. '802', '611(c)'"
-                        ),
+                        "description": ("FRE rule number, e.g. '802', '611(c)'"),
                     },
                 },
                 "required": ["rule_number"],
@@ -516,11 +513,13 @@ async def _handle_lookup(args: dict) -> list[TextContent]:
     rule = _RULES_BY_NUMBER.get(rule_number)
 
     if rule is None:
-        return [_error(
-            f"Rule {rule_number} not found. Available rules: "
-            f"{', '.join(sorted(_RULES_BY_NUMBER.keys()))}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Rule {rule_number} not found. Available rules: "
+                f"{', '.join(sorted(_RULES_BY_NUMBER.keys()))}",
+                "NOT_FOUND",
+            )
+        ]
 
     logger.info("lookup_rule", rule_number=rule_number)
     return [TextContent(type="text", text=json.dumps(rule))]
@@ -542,11 +541,13 @@ async def _handle_objection_basis(args: dict) -> list[TextContent]:
     basis = OBJECTION_TYPES.get(objection_type)
 
     if basis is None:
-        return [_error(
-            f"Unknown objection type: {objection_type}. Available: "
-            f"{', '.join(sorted(OBJECTION_TYPES.keys()))}",
-            "NOT_FOUND",
-        )]
+        return [
+            _error(
+                f"Unknown objection type: {objection_type}. Available: "
+                f"{', '.join(sorted(OBJECTION_TYPES.keys()))}",
+                "NOT_FOUND",
+            )
+        ]
 
     logger.info("get_objection_basis", objection_type=objection_type)
     return [TextContent(type="text", text=json.dumps(basis))]

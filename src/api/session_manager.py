@@ -184,9 +184,7 @@ class SessionManager:
             "turn_count": state.get("turn_count", 0),
             "session_status": state.get("session_status", "active"),
             "scores": state.get("scores") if completed else None,
-            "mentor_feedback": (
-                state.get("mentor_feedback") if completed else None
-            ),
+            "mentor_feedback": (state.get("mentor_feedback") if completed else None),
         }
 
     async def get_status(self, session_id: str) -> dict:
@@ -273,8 +271,7 @@ class SessionManager:
             raise SessionNotFoundError("No active session.")
         if self._session_id != session_id:
             raise SessionNotFoundError(
-                f"Session {session_id} not found. "
-                f"Active session: {self._session_id}"
+                f"Session {session_id} not found. Active session: {self._session_id}"
             )
 
 

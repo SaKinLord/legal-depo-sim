@@ -123,8 +123,11 @@ class DepositionTracker:
 
         # Map mentor score keys
         score_keys = [
-            "clarity", "strategy", "professionalism",
-            "evidence_use", "overall",
+            "clarity",
+            "strategy",
+            "professionalism",
+            "evidence_use",
+            "overall",
         ]
         for key in score_keys:
             if key in final_scores:
@@ -132,9 +135,7 @@ class DepositionTracker:
 
         # Derived metrics
         if total_turns > 0 and total_duration_ms > 0:
-            session_metrics["avg_turn_latency_ms"] = (
-                total_duration_ms / total_turns
-            )
+            session_metrics["avg_turn_latency_ms"] = total_duration_ms / total_turns
 
         mlflow.log_metrics(session_metrics)
         logger.info(

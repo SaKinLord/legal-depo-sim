@@ -37,15 +37,21 @@ class TestDocumentation:
         diagram = PROJECT_ROOT / "docs" / "architecture-diagram.mermaid"
         assert diagram.exists(), "docs/architecture-diagram.mermaid not found"
         content = diagram.read_text(encoding="utf-8")
-        assert "graph" in content.lower(), "Mermaid file should contain a graph definition"
+        assert "graph" in content.lower(), (
+            "Mermaid file should contain a graph definition"
+        )
 
     def test_api_reference_exists(self) -> None:
         """API reference documentation exists in docs/."""
         api_ref = PROJECT_ROOT / "docs" / "api-reference.md"
         assert api_ref.exists(), "docs/api-reference.md not found"
         content = api_ref.read_text(encoding="utf-8")
-        assert "/session/start" in content, "API reference should document /session/start"
-        assert "WebSocket" in content, "API reference should document WebSocket protocol"
+        assert "/session/start" in content, (
+            "API reference should document /session/start"
+        )
+        assert "WebSocket" in content, (
+            "API reference should document WebSocket protocol"
+        )
 
 
 class TestDemoScripts:
@@ -88,7 +94,9 @@ class TestDocker:
         assert compose.exists(), "docker-compose.yml not found at project root"
         content = compose.read_text(encoding="utf-8")
         assert "api:" in content, "docker-compose.yml should define api service"
-        assert "weaviate:" in content, "docker-compose.yml should define weaviate service"
+        assert "weaviate:" in content, (
+            "docker-compose.yml should define weaviate service"
+        )
 
 
 class TestProjectConfig:
@@ -154,6 +162,4 @@ class TestCodeQuality:
             for match in phantom_pattern.finditer(content):
                 rel = py_file.relative_to(PROJECT_ROOT)
                 hits.append(f"{rel}: '{match.group()}'")
-        assert not hits, (
-            "Phantom tech references found in source:\n" + "\n".join(hits)
-        )
+        assert not hits, "Phantom tech references found in source:\n" + "\n".join(hits)

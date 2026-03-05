@@ -35,32 +35,29 @@ class LoRAConfig:
         output_dir: Directory to save adapter weights.
     """
 
-    model_name: str = os.environ.get(
-        "LORA_MODEL_NAME", "unsloth/Qwen3.5-0.8B"
-    )
+    model_name: str = os.environ.get("LORA_MODEL_NAME", "unsloth/Qwen3.5-0.8B")
     rank: int = int(os.environ.get("LORA_RANK", "8"))
     lora_alpha: int = int(os.environ.get("LORA_ALPHA", "8"))
     lora_dropout: float = 0.0
-    target_modules: list[str] = field(default_factory=lambda: [
-        "q_proj", "k_proj", "v_proj", "o_proj",
-        "gate_proj", "up_proj", "down_proj",
-    ])
+    target_modules: list[str] = field(
+        default_factory=lambda: [
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        ]
+    )
     max_seq_length: int = 2048
-    per_device_train_batch_size: int = int(
-        os.environ.get("LORA_BATCH_SIZE", "2")
-    )
-    gradient_accumulation_steps: int = int(
-        os.environ.get("LORA_GRAD_ACCUM", "4")
-    )
+    per_device_train_batch_size: int = int(os.environ.get("LORA_BATCH_SIZE", "2"))
+    gradient_accumulation_steps: int = int(os.environ.get("LORA_GRAD_ACCUM", "4"))
     num_train_epochs: int = int(os.environ.get("LORA_EPOCHS", "3"))
-    learning_rate: float = float(
-        os.environ.get("LORA_LR", "2e-4")
-    )
+    learning_rate: float = float(os.environ.get("LORA_LR", "2e-4"))
     warmup_steps: int = int(os.environ.get("LORA_WARMUP", "10"))
     fp16: bool = False
     bf16: bool = False  # GTX 1650 does NOT support bf16
     load_in_4bit: bool = True
     gradient_checkpointing: str = "unsloth"  # Critical for 4GB VRAM
-    output_dir: str = os.environ.get(
-        "LORA_OUTPUT_DIR", "ml/models/lora/witness"
-    )
+    output_dir: str = os.environ.get("LORA_OUTPUT_DIR", "ml/models/lora/witness")

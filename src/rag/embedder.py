@@ -52,8 +52,7 @@ def embed_chunks(
     embeddings = model.encode(texts, show_progress_bar=False)
 
     results = [
-        (chunk, embedding.tolist())
-        for chunk, embedding in zip(chunks, embeddings)
+        (chunk, embedding.tolist()) for chunk, embedding in zip(chunks, embeddings)
     ]
     logger.info("embedded_chunks", count=len(results), dim=len(results[0][1]))
     return results

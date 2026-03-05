@@ -21,26 +21,28 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     # SSN: 123-45-6789 or 123456789
     ("SSN", re.compile(r"\b\d{3}-?\d{2}-?\d{4}\b")),
     # Email
-    ("EMAIL", re.compile(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"
-    )),
+    ("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b")),
     # Phone: (555) 123-4567, 555-123-4567, 555.123.4567, +1-555-123-4567
-    ("PHONE", re.compile(
-        r"(?:\+1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"
-    )),
+    ("PHONE", re.compile(r"(?:\+1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b")),
     # Case numbers: e.g., Case No. 2024-CV-12345, No. 24-1234
-    ("CASE_NO", re.compile(
-        r"\b(?:Case\s+)?No\.?\s*\d{2,4}[-\s]?[A-Z]{1,3}[-\s]?\d{3,6}\b",
-        re.IGNORECASE,
-    )),
+    (
+        "CASE_NO",
+        re.compile(
+            r"\b(?:Case\s+)?No\.?\s*\d{2,4}[-\s]?[A-Z]{1,3}[-\s]?\d{3,6}\b",
+            re.IGNORECASE,
+        ),
+    ),
     # Street addresses: 123 Main St, 456 Oak Avenue, etc.
-    ("ADDRESS", re.compile(
-        r"\b\d{1,5}\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+"
-        r"(?:St(?:reet)?|Ave(?:nue)?|Blvd|Boulevard|Dr(?:ive)?|"
-        r"Ln|Lane|Rd|Road|Way|Ct|Court|Pl(?:ace)?|Pkwy|Cir(?:cle)?)"
-        r"\.?\b",
-        re.IGNORECASE,
-    )),
+    (
+        "ADDRESS",
+        re.compile(
+            r"\b\d{1,5}\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+"
+            r"(?:St(?:reet)?|Ave(?:nue)?|Blvd|Boulevard|Dr(?:ive)?|"
+            r"Ln|Lane|Rd|Road|Way|Ct|Court|Pl(?:ace)?|Pkwy|Cir(?:cle)?)"
+            r"\.?\b",
+            re.IGNORECASE,
+        ),
+    ),
 ]
 
 # Replacement tokens
@@ -89,16 +91,16 @@ class PIIScrubber:
         for pii_type, pattern in _PATTERNS:
             matches = list(pattern.finditer(cleaned))
             for match in reversed(matches):  # Reverse to preserve positions
-                found.append({
-                    "type": pii_type,
-                    "start": match.start(),
-                    "end": match.end(),
-                })
+                found.append(
+                    {
+                        "type": pii_type,
+                        "start": match.start(),
+                        "end": match.end(),
+                    }
+                )
                 replacement = _REPLACEMENTS.get(pii_type, "[REDACTED]")
                 cleaned = (
-                    cleaned[:match.start()]
-                    + replacement
-                    + cleaned[match.end():]
+                    cleaned[: match.start()] + replacement + cleaned[match.end() :]
                 )
 
         was_modified = len(found) > 0

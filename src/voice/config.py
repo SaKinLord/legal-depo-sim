@@ -107,15 +107,9 @@ def load_voice_config() -> VoiceConfig:
         stt_language=os.environ.get("STT_LANGUAGE", "en"),
         stt_sample_rate=int(os.environ.get("STT_SAMPLE_RATE", "16000")),
         tts_model=os.environ.get("TTS_MODEL", "eleven_turbo_v2"),
-        tts_voice_id=os.environ.get(
-            "TTS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM"
-        ),
-        tts_output_format=os.environ.get(
-            "TTS_OUTPUT_FORMAT", "mp3_44100_128"
-        ),
-        silence_threshold_ms=int(
-            os.environ.get("SILENCE_THRESHOLD_MS", "1000")
-        ),
+        tts_voice_id=os.environ.get("TTS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM"),
+        tts_output_format=os.environ.get("TTS_OUTPUT_FORMAT", "mp3_44100_128"),
+        silence_threshold_ms=int(os.environ.get("SILENCE_THRESHOLD_MS", "1000")),
     )
 
     if config.voice_enabled:

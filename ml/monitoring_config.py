@@ -16,6 +16,4 @@ REFERENCE_DATA_PATH: str = os.environ.get(
 )
 
 # Statistical drift detection threshold (lower = more sensitive)
-DRIFT_THRESHOLD: float = float(
-    os.environ.get("EVIDENTLY_DRIFT_THRESHOLD", "0.05")
-)
+DRIFT_THRESHOLD: float = float(os.environ.get("EVIDENTLY_DRIFT_THRESHOLD", "0.05"))

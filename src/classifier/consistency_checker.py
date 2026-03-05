@@ -94,7 +94,8 @@ class ConsistencyChecker:
         # Embed all statements in a single batch
         all_texts = previous_statements + [new_statement]
         embeddings = self._embedder.encode(
-            all_texts, show_progress_bar=False,
+            all_texts,
+            show_progress_bar=False,
         )
 
         new_vec = embeddings[-1]
@@ -112,9 +113,7 @@ class ConsistencyChecker:
         elapsed_ms = (time.perf_counter() - start) * 1000
 
         is_inconsistent = max_score >= self._threshold
-        contradicted = (
-            previous_statements[max_idx] if is_inconsistent else None
-        )
+        contradicted = previous_statements[max_idx] if is_inconsistent else None
 
         logger.info(
             "consistency_checked",

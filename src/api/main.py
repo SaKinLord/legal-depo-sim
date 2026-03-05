@@ -149,7 +149,8 @@ def get_session_manager(request: Request) -> SessionManager:
 
 @app.exception_handler(SessionConflictError)
 async def handle_conflict(
-    request: Request, exc: SessionConflictError,
+    request: Request,
+    exc: SessionConflictError,
 ) -> JSONResponse:
     """409 — a session is already active."""
     return JSONResponse(status_code=409, content={"detail": str(exc)})
@@ -157,7 +158,8 @@ async def handle_conflict(
 
 @app.exception_handler(SessionNotFoundError)
 async def handle_not_found(
-    request: Request, exc: SessionNotFoundError,
+    request: Request,
+    exc: SessionNotFoundError,
 ) -> JSONResponse:
     """404 — session ID not found or no active session."""
     return JSONResponse(status_code=404, content={"detail": str(exc)})
@@ -174,9 +176,7 @@ async def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         model=os.environ.get("LLM_MODEL", "qwen3.5-0.8b"),
-        llm_base_url=os.environ.get(
-            "LLM_BASE_URL", "http://localhost:8000/v1"
-        ),
+        llm_base_url=os.environ.get("LLM_BASE_URL", "http://localhost:8000/v1"),
     )
 
 

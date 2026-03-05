@@ -20,9 +20,7 @@ logger = structlog.get_logger()
 
 # Load counsel system prompt once at module level
 _PROMPTS_DIR = Path(__file__).resolve().parent.parent / "llm" / "prompts"
-_COUNSEL_PROMPT = (
-    _PROMPTS_DIR / "counsel_objection.txt"
-).read_text(encoding="utf-8")
+_COUNSEL_PROMPT = (_PROMPTS_DIR / "counsel_objection.txt").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,10 +190,12 @@ class OpposingCounsel:
         )
 
         try:
-            response = await self._llm.ainvoke([
-                {"role": "system", "content": _COUNSEL_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ])
+            response = await self._llm.ainvoke(
+                [
+                    {"role": "system", "content": _COUNSEL_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ]
+            )
             return response.content.strip()
         except Exception:
             logger.exception("counsel_llm_error")

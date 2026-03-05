@@ -63,7 +63,8 @@ class TestObjectionClassifier:
     def test_classify_objection_found(self, mock_pipeline_factory):
         """Returns should_object=True with correct type when confidence > threshold."""
         mock_pipeline_factory.return_value = _make_mock_pipeline(
-            top_label="hearsay", top_score=0.90,
+            top_label="hearsay",
+            top_score=0.90,
         )
         clf = ObjectionClassifier(threshold=0.7)
         result = clf.classify("What did John tell you about the meeting?")
@@ -77,7 +78,8 @@ class TestObjectionClassifier:
     def test_classify_no_objection(self, mock_pipeline_factory):
         """Returns should_object=False when confidence < threshold."""
         mock_pipeline_factory.return_value = _make_mock_pipeline(
-            top_label="leading", top_score=0.3,
+            top_label="leading",
+            top_score=0.3,
         )
         clf = ObjectionClassifier(threshold=0.7)
         result = clf.classify("What time did you arrive?")
@@ -89,9 +91,17 @@ class TestObjectionClassifier:
     def test_classify_all_types(self, mock_pipeline_factory):
         """Each of the 11 objection types is a valid CANDIDATE_LABELS entry."""
         expected_types = {
-            "hearsay", "leading", "relevance", "speculation", "foundation",
-            "compound", "argumentative", "asked_and_answered", "narrative",
-            "assumes_facts", "best_evidence",
+            "hearsay",
+            "leading",
+            "relevance",
+            "speculation",
+            "foundation",
+            "compound",
+            "argumentative",
+            "asked_and_answered",
+            "narrative",
+            "assumes_facts",
+            "best_evidence",
         }
         assert set(CANDIDATE_LABELS) == expected_types
         assert len(CANDIDATE_LABELS) == 11
@@ -271,9 +281,7 @@ class TestPersonaEngine:
         assert "Relevant documents:" in prompt
         assert "Exhibit A" in prompt
         word_count = len(prompt.split())
-        assert word_count <= 800, (
-            f"Combined prompt is {word_count} words, exceeds 800"
-        )
+        assert word_count <= 800, f"Combined prompt is {word_count} words, exceeds 800"
 
     def test_get_persona_ids(self):
         """Returns all 3 persona IDs."""
@@ -295,10 +303,12 @@ class TestConsistencyChecker:
         """Similar topic but no contradiction returns is_consistent=True."""
         mock_model = MagicMock()
         # Distinct embedding vectors -> low similarity
-        mock_model.encode.return_value = np.array([
-            [1.0, 0.0, 0.0],  # prev statement
-            [0.0, 1.0, 0.0],  # new statement (orthogonal)
-        ])
+        mock_model.encode.return_value = np.array(
+            [
+                [1.0, 0.0, 0.0],  # prev statement
+                [0.0, 1.0, 0.0],  # new statement (orthogonal)
+            ]
+        )
         mock_get_embedder.return_value = mock_model
 
         checker = ConsistencyChecker(threshold=0.80)
@@ -316,10 +326,12 @@ class TestConsistencyChecker:
         """Contradicting statements flagged with contradicted_statement."""
         mock_model = MagicMock()
         # Very similar embeddings -> high similarity (above threshold)
-        mock_model.encode.return_value = np.array([
-            [1.0, 0.1, 0.0],  # prev statement
-            [1.0, 0.0, 0.0],  # new statement (very similar)
-        ])
+        mock_model.encode.return_value = np.array(
+            [
+                [1.0, 0.1, 0.0],  # prev statement
+                [1.0, 0.0, 0.0],  # new statement (very similar)
+            ]
+        )
         mock_get_embedder.return_value = mock_model
 
         checker = ConsistencyChecker(threshold=0.80)
@@ -347,6 +359,7 @@ class TestConsistencyChecker:
     def test_consistency_cpu_only(self):
         """Embedder runs on CPU (device config check)."""
         from src.rag.embedder import _MODEL_NAME
+
         # The embedder is configured with device="cpu" in src/rag/embedder.py
         assert _MODEL_NAME == "all-MiniLM-L6-v2"
 
@@ -386,11 +399,16 @@ class TestGraphIntegration:
         mock_counsel.evaluate_question.return_value = mock_action
 
         sample_state["transcript"] = [
-            {"speaker": "user", "text": "Isn't it true you stole it?", "timestamp": "t1"}
+            {
+                "speaker": "user",
+                "text": "Isn't it true you stole it?",
+                "timestamp": "t1",
+            }
         ]
 
         with patch("src.graph.nodes._get_counsel", return_value=mock_counsel):
             from src.graph.nodes import check_objection
+
             result = await check_objection(sample_state)
 
         assert result["is_objection_pending"] is True
@@ -413,6 +431,7 @@ class TestGraphIntegration:
 
         with patch("src.graph.nodes._get_counsel", return_value=mock_counsel):
             from src.graph.nodes import check_objection
+
             result = await check_objection(sample_state)
 
         assert result["is_objection_pending"] is False
@@ -436,8 +455,11 @@ class TestGraphIntegration:
             {"speaker": "witness", "text": "I was not present.", "timestamp": "t3"},
         ]
 
-        with patch("src.graph.nodes._get_consistency_checker", return_value=mock_checker):
+        with patch(
+            "src.graph.nodes._get_consistency_checker", return_value=mock_checker
+        ):
             from src.graph.nodes import consistency_check
+
             result = await consistency_check(sample_state)
 
         assert len(result["consistency_flags"]) == 1
@@ -459,7 +481,11 @@ class TestGraphIntegration:
         """witness_respond uses persona-specific prompt, not generic witness_base.txt."""
         sample_state["persona_id"] = "hostile_cfo"
         sample_state["transcript"] = [
-            {"speaker": "user", "text": "What happened at the meeting?", "timestamp": "t1"}
+            {
+                "speaker": "user",
+                "text": "What happened at the meeting?",
+                "timestamp": "t1",
+            }
         ]
 
         from src.graph.nodes import witness_respond

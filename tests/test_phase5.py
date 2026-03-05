@@ -118,9 +118,7 @@ class TestMentorAgent:
     def _make_mock_llm(self, response_text: str) -> MagicMock:
         """Create a mock LLM that returns the given text."""
         mock_llm = MagicMock()
-        mock_llm.ainvoke = AsyncMock(
-            return_value=AIMessage(content=response_text)
-        )
+        mock_llm.ainvoke = AsyncMock(return_value=AIMessage(content=response_text))
         return mock_llm
 
     def _make_state(self, **overrides) -> dict:
@@ -129,7 +127,11 @@ class TestMentorAgent:
             "session_id": "test-sess",
             "transcript": [
                 {"speaker": "witness", "text": "I'm ready.", "timestamp": "t0"},
-                {"speaker": "user", "text": "Were you at the meeting?", "timestamp": "t1"},
+                {
+                    "speaker": "user",
+                    "text": "Were you at the meeting?",
+                    "timestamp": "t1",
+                },
                 {"speaker": "witness", "text": "Yes, I was there.", "timestamp": "t2"},
             ],
             "consistency_flags": [],
@@ -143,13 +145,18 @@ class TestMentorAgent:
         """generate_feedback returns MentorFeedback with scores."""
         from src.agents.mentor import DepositionMentor, MentorFeedback
 
-        response = json.dumps({
-            "clarity": 7, "strategy": 6, "professionalism": 8,
-            "evidence_use": 5, "overall": 7,
-            "strengths": ["Good open questions"],
-            "improvements": ["Use more exhibits"],
-            "consistency_notes": [],
-        })
+        response = json.dumps(
+            {
+                "clarity": 7,
+                "strategy": 6,
+                "professionalism": 8,
+                "evidence_use": 5,
+                "overall": 7,
+                "strengths": ["Good open questions"],
+                "improvements": ["Use more exhibits"],
+                "consistency_notes": [],
+            }
+        )
         mentor = DepositionMentor(llm=self._make_mock_llm(response))
         feedback = await mentor.generate_feedback(self._make_state())
 
@@ -162,13 +169,18 @@ class TestMentorAgent:
         """Valid JSON response is parsed into correct fields."""
         from src.agents.mentor import DepositionMentor
 
-        response = json.dumps({
-            "clarity": 9, "strategy": 8, "professionalism": 7,
-            "evidence_use": 6, "overall": 8,
-            "strengths": ["Excellent pacing", "Good follow-up"],
-            "improvements": ["More exhibits"],
-            "consistency_notes": ["Turn 3 had contradiction"],
-        })
+        response = json.dumps(
+            {
+                "clarity": 9,
+                "strategy": 8,
+                "professionalism": 7,
+                "evidence_use": 6,
+                "overall": 8,
+                "strengths": ["Excellent pacing", "Good follow-up"],
+                "improvements": ["More exhibits"],
+                "consistency_notes": ["Turn 3 had contradiction"],
+            }
+        )
         mentor = DepositionMentor(llm=self._make_mock_llm(response))
         feedback = await mentor.generate_feedback(self._make_state())
 
@@ -194,13 +206,26 @@ class TestMentorAgent:
         """consistency_flags from state appear in feedback."""
         from src.agents.mentor import DepositionMentor
 
-        response = json.dumps({
-            "clarity": 7, "strategy": 6, "professionalism": 8,
-            "evidence_use": 5, "overall": 7,
-            "strengths": [], "improvements": [],
-            "consistency_notes": [],
-        })
-        flags = [{"turn": 3, "score": 0.75, "new_statement": "x", "contradicted_statement": "y"}]
+        response = json.dumps(
+            {
+                "clarity": 7,
+                "strategy": 6,
+                "professionalism": 8,
+                "evidence_use": 5,
+                "overall": 7,
+                "strengths": [],
+                "improvements": [],
+                "consistency_notes": [],
+            }
+        )
+        flags = [
+            {
+                "turn": 3,
+                "score": 0.75,
+                "new_statement": "x",
+                "contradicted_statement": "y",
+            }
+        ]
         mentor = DepositionMentor(llm=self._make_mock_llm(response))
         feedback = await mentor.generate_feedback(
             self._make_state(consistency_flags=flags)
@@ -230,7 +255,10 @@ class TestMentorAgent:
         """mentor_feedback.txt system prompt is under 300 tokens."""
         prompt_path = (
             Path(__file__).resolve().parent.parent
-            / "src" / "llm" / "prompts" / "mentor_feedback.txt"
+            / "src"
+            / "llm"
+            / "prompts"
+            / "mentor_feedback.txt"
         )
         text = prompt_path.read_text(encoding="utf-8")
         # Word count as token proxy (actual tokens <= 1.3x words)
@@ -314,9 +342,7 @@ class TestEvidentlyMonitoring:
         from ml.monitoring import DriftMonitor
 
         # Create monitor with reference data
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".json", delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(
                 [{"latency": 50.0, "score": 7.0} for _ in range(10)],
                 f,
@@ -361,8 +387,15 @@ class TestLoRAConfig:
         from ml.training.config import LoRAConfig
 
         cfg = LoRAConfig()
-        expected = {"q_proj", "k_proj", "v_proj", "o_proj",
-                    "gate_proj", "up_proj", "down_proj"}
+        expected = {
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        }
         assert set(cfg.target_modules) == expected
 
 
@@ -373,9 +406,7 @@ class TestDepositionDataset:
         """create_sample_data generates JSONL with correct schema."""
         from ml.training.dataset import DepositionDataset
 
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".jsonl", delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
             out_path = f.name
 
         DepositionDataset.create_sample_data(out_path, n_samples=50)
@@ -620,7 +651,9 @@ class TestGuardrailsInGraph:
         mock_persona.name = "Test"
         mock_persona.role = "CFO"
         mock_persona.personality_traits = ["defensive"]
-        mock_persona.system_prompt_template = "You are {name}, {role}.\nPersonality: {traits}"
+        mock_persona.system_prompt_template = (
+            "You are {name}, {role}.\nPersonality: {traits}"
+        )
         mock_persona.few_shot_examples = []
         mock_eng = MagicMock()
         mock_eng.load_persona.return_value = mock_persona
@@ -676,8 +709,11 @@ class TestMentorNode:
         mock_mentor.generate_feedback = AsyncMock(
             return_value=MentorFeedback(
                 scores={
-                    "clarity": 8, "strategy": 7, "professionalism": 9,
-                    "evidence_use": 6, "overall": 8,
+                    "clarity": 8,
+                    "strategy": 7,
+                    "professionalism": 9,
+                    "evidence_use": 6,
+                    "overall": 8,
                 },
                 strengths=["Good follow-up"],
                 improvements=["More exhibits"],
@@ -707,9 +743,7 @@ class TestMentorNode:
         from src.graph.nodes import run_mentor
 
         mock_mentor = MagicMock()
-        mock_mentor.generate_feedback = AsyncMock(
-            side_effect=RuntimeError("LLM down")
-        )
+        mock_mentor.generate_feedback = AsyncMock(side_effect=RuntimeError("LLM down"))
         mock_get_mentor.return_value = mock_mentor
 
         state = {

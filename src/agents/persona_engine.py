@@ -52,7 +52,10 @@ _PERSONAS: dict[str, WitnessPersona] = {
         name="Robert Harrington",
         role="Chief Financial Officer at Meridian Technologies Inc.",
         personality_traits=[
-            "defensive", "short answers", "deflects blame", "corporate jargon",
+            "defensive",
+            "short answers",
+            "deflects blame",
+            "corporate jargon",
         ],
         knowledge_boundaries={
             "knows": [
@@ -98,7 +101,10 @@ _PERSONAS: dict[str, WitnessPersona] = {
         name="Sarah Chen",
         role="Senior Software Engineer at Meridian Technologies Inc.",
         personality_traits=[
-            "helpful", "technical", "over-explains", "precise",
+            "helpful",
+            "technical",
+            "over-explains",
+            "precise",
         ],
         knowledge_boundaries={
             "knows": [
@@ -144,7 +150,10 @@ _PERSONAS: dict[str, WitnessPersona] = {
         name="Michael Torres",
         role="VP of Operations at Meridian Technologies Inc.",
         personality_traits=[
-            "vague", "non-committal", "redirects", "polished",
+            "vague",
+            "non-committal",
+            "redirects",
+            "polished",
         ],
         knowledge_boundaries={
             "knows": [
@@ -261,7 +270,8 @@ class PersonaEngine:
 
         # Trim system prompt to budget
         system_text = self._trim_to_budget(
-            system_text, _MAX_SYSTEM_PROMPT_TOKENS,
+            system_text,
+            _MAX_SYSTEM_PROMPT_TOKENS,
         )
 
         # Append RAG context (has its own separate budget)

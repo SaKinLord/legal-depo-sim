@@ -59,10 +59,12 @@ async def handle_websocket(
         # Validate that the session exists
         session_manager._validate_session(session_id)
     except SessionNotFoundError:
-        await websocket.send_json({
-            "type": "error",
-            "detail": f"Session {session_id} not found or not active.",
-        })
+        await websocket.send_json(
+            {
+                "type": "error",
+                "detail": f"Session {session_id} not found or not active.",
+            }
+        )
         await websocket.close(code=4004, reason="Session not found")
         return
 
@@ -91,10 +93,12 @@ async def handle_websocket(
             error=str(exc),
         )
         if websocket.client_state == WebSocketState.CONNECTED:
-            await websocket.send_json({
-                "type": "error",
-                "detail": f"Internal error: {exc}",
-            })
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "detail": f"Internal error: {exc}",
+                }
+            )
     finally:
         await pipeline.end_session()
         logger.info(
