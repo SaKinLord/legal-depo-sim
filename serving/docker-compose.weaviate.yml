@@ -1,0 +1,28 @@
+# Weaviate vector store for document RAG
+#
+# Port map:
+#   8000  = llama-server (Qwen 3.5-0.8B)
+#   8080  = FastAPI gateway
+#   8090  = Weaviate HTTP
+#   50051 = Weaviate gRPC
+#
+# Start independently:
+#   docker compose -f serving/docker-compose.weaviate.yml up -d
+
+services:
+  weaviate:
+    image: semitechnologies/weaviate:latest
+    ports:
+      - "8090:8080"
+      - "50051:50051"
+    environment:
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      DEFAULT_VECTORIZER_MODULE: none
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      CLUSTER_HOSTNAME: node1
+    volumes:
+      - weaviate_data:/var/lib/weaviate
+    restart: unless-stopped
+
+volumes:
+  weaviate_data:

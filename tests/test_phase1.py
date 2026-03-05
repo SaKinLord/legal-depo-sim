@@ -27,8 +27,8 @@ class TestGraph:
         graph = build_deposition_graph()
         node_names = set(graph.nodes.keys()) - {"__start__"}
         expected = {
-            "setup", "start", "user_input", "objection_check",
-            "witness", "update", "mentor", "save",
+            "setup", "start", "user_input", "retrieve_context",
+            "objection_check", "witness", "update", "mentor", "save",
         }
         assert node_names == expected
 

@@ -47,12 +47,20 @@ class TranscriptEntry(TypedDict, total=False):
     objection: ObjectionDetail
 
 
-class DocChunk(TypedDict):
-    """Retrieved document chunk from the document-repo MCP server."""
+class DocChunk(TypedDict, total=False):
+    """Document chunk for storage and retrieval.
+
+    Core fields (exhibit_id, text) are always present in practice.
+    relevance_score is populated during vector search. Metadata fields
+    (source_doc, chunk_index, page_number) are set during chunking.
+    """
 
     exhibit_id: str
     text: str
     relevance_score: float
+    source_doc: str
+    chunk_index: int
+    page_number: int
 
 
 class MentorFeedback(TypedDict):
@@ -102,6 +110,7 @@ class DepositionState(TypedDict, total=False):
 
     # --- Document context ---
     retrieved_docs: list[DocChunk]
+    rag_chunks: list[DocChunk]
     cited_exhibits: Annotated[list[str], operator.add]
 
     # --- Scoring (populated post-session by Mentor agent) ---

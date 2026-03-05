@@ -43,6 +43,7 @@ def sample_state() -> dict:
         "is_objection_pending": False,
         "objection_ruling": None,
         "retrieved_docs": [],
+        "rag_chunks": [],
         "mentor_feedback": None,
         "scores": None,
         "session_status": "active",

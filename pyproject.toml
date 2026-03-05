@@ -11,6 +11,9 @@ dependencies = [
     "fastapi>=0.110.0",
     "uvicorn[standard]>=0.27.0",
     "python-dotenv>=1.0.0",
+    "sentence-transformers>=3.0.0",
+    "weaviate-client>=4.9.0",
+    "mcp>=1.0.0",
 ]
 
 [project.optional-dependencies]

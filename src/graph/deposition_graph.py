@@ -13,6 +13,7 @@ from src.graph.edges import has_objection, session_complete
 from src.graph.nodes import (
     check_objection,
     process_user_speech,
+    retrieve_context,
     run_mentor,
     save_session,
     setup_session,
@@ -45,6 +46,7 @@ def build_deposition_graph(
     g.add_node("setup", setup_session)
     g.add_node("start", start_deposition)
     g.add_node("user_input", process_user_speech)
+    g.add_node("retrieve_context", retrieve_context)
     g.add_node("objection_check", check_objection)
     g.add_node("witness", witness_respond)
     g.add_node("update", update_transcript)
@@ -56,8 +58,9 @@ def build_deposition_graph(
     g.add_edge("setup", "start")
     g.add_edge("start", "user_input")
 
-    # After user speaks, always check for objection
-    g.add_edge("user_input", "objection_check")
+    # After user speaks, retrieve docs then check for objection
+    g.add_edge("user_input", "retrieve_context")
+    g.add_edge("retrieve_context", "objection_check")
 
     # --- Objection routing ---
     g.add_conditional_edges(
