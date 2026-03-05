@@ -539,8 +539,8 @@ async def run_mentor(state: DepositionState) -> dict:
 async def save_session(state: DepositionState) -> dict:
     """Persist transcript, scores, and session metadata.
 
-    Stub: logs completion only. In Phase 2+ this writes to the
-    transcript-store MCP server and PostgreSQL.
+    Stub: logs completion only. In a full deployment this writes
+    to the transcript-store MCP server.
     """
     logger.info(
         "save_session",

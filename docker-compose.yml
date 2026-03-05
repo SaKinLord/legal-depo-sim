@@ -1,0 +1,106 @@
+# Legal Deposition Simulator — Docker Compose
+#
+# Starts the local stack: FastAPI gateway + Weaviate vector store.
+# The LLM server (llama-server) MUST run on the host for direct GPU access.
+#
+# Usage:
+#   1. Copy .env.example to .env and configure
+#   2. docker compose up -d
+#   3. Start llama-server on host: bash serving/start_server.sh
+#   4. API available at http://localhost:8080
+#
+# To stop:  docker compose down
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.api
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # Reach llama-server running on the host.
+      # host.docker.internal works on Docker Desktop (Windows/Mac).
+      # On Linux, the extra_hosts entry below maps it to the host gateway.
+      - LLM_BASE_URL=http://host.docker.internal:8000/v1
+      - WEAVIATE_URL=http://weaviate:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      weaviate:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - depo-net
+
+  weaviate:
+    image: semitechnologies/weaviate:1.25.0
+    ports:
+      - "8090:8080"
+    environment:
+      QUERY_DEFAULTS_LIMIT: 25
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: /var/lib/weaviate
+      DEFAULT_VECTORIZER_MODULE: none
+      CLUSTER_HOSTNAME: node1
+    volumes:
+      - weaviate-data:/var/lib/weaviate
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/v1/.well-known/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - depo-net
+
+  # -----------------------------------------------------------------------
+  # LLM server (llama-server) — commented out by default
+  #
+  # Requires nvidia-container-toolkit on the host. Uncomment to run
+  # llama-server in a container instead of on the host.
+  #
+  # If using this, change api environment LLM_BASE_URL to:
+  #   LLM_BASE_URL=http://llm:8000/v1
+  # -----------------------------------------------------------------------
+  #
+  # llm:
+  #   image: ghcr.io/ggerganov/llama.cpp:server-cuda
+  #   ports:
+  #     - "8000:8000"
+  #   volumes:
+  #     - ./serving/models:/models:ro
+  #   command: >
+  #     --model /models/qwen3.5-0.8b-q4_k_m.gguf
+  #     --host 0.0.0.0
+  #     --port 8000
+  #     --n-gpu-layers 99
+  #     --ctx-size 2048
+  #     --threads 4
+  #     --flash-attn
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   restart: unless-stopped
+  #   networks:
+  #     - depo-net
+
+volumes:
+  weaviate-data:
+
+networks:
+  depo-net:
+    driver: bridge

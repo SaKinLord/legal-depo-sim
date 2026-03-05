@@ -9,5 +9,11 @@ venv/
 serving/models/
 *.gguf
 
+# MLOps artifacts
+ml/mlruns/
+ml/reports/
+ml/dvc-storage/
+ml/training/data/
+
 # Claude Code
 .claude/session/

@@ -5,8 +5,8 @@ Exposes three tools for transcript storage and progress tracking:
   - get_history: retrieve past sessions for a user
   - get_progress_trend: compute score trends across sessions
 
-Transcripts are stored in-memory for Phase 2. Phase 4+ will persist
-to PostgreSQL via a service layer.
+Transcripts are stored in-memory. Persistent storage can be added
+via a service layer if needed.
 """
 
 from __future__ import annotations
