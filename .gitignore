@@ -9,6 +9,10 @@ venv/
 serving/models/
 *.gguf
 
+# llama.cpp binaries
+*.dll
+*.exe
+
 # MLOps artifacts
 ml/mlruns/
 ml/reports/

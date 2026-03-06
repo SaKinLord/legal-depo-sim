@@ -50,6 +50,7 @@ class VectorStore:
             host=self._host,
             port=self._http_port,
             grpc_port=self._grpc_port,
+            skip_init_checks=True,
         )
         logger.info(
             "weaviate_connected",
