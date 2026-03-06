@@ -1,7 +1,7 @@
 """Configuration for the DeBERTa objection classifier.
 
 All values are sourced from environment variables with sensible defaults.
-The classifier runs on GPU (fp16, ~350MB VRAM) alongside the Qwen 3.5-2B LLM.
+The classifier runs on GPU (fp16, ~350MB VRAM) alongside the Qwen 3.5-4B LLM.
 """
 
 from __future__ import annotations

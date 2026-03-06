@@ -1,7 +1,7 @@
 """LoRA fine-tuning trainer for the witness agent.
 
 Uses Unsloth for efficient QLoRA training that fits in 4GB VRAM on
-GTX 1650. The trainer loads the base Qwen 3.5-2B model, applies
+GTX 1650. The trainer loads the base Qwen 3.5-4B model, applies
 LoRA adapters, trains on deposition Q&A data, and exports the result.
 
 Note: Requires `unsloth` and `trl` packages. These are heavy dependencies

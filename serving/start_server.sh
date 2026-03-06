@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start llama.cpp server for Qwen 3.5-2B
+# Start llama.cpp server for Qwen 3.5-4B
 #
 # Reads configuration from serving/llama_cpp_config.yaml and launches
 # llama-server with the corresponding CLI flags.
@@ -119,7 +119,7 @@ echo ""
 echo "Test completion:"
 echo "  curl http://localhost:${PORT}/v1/chat/completions \\"
 echo "    -H 'Content-Type: application/json' \\"
-echo "    -d '{\"model\": \"qwen3.5-2b\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}], \"max_tokens\": 32}'"
+echo "    -d '{\"model\": \"qwen3.5-4b\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}], \"max_tokens\": 32}'"
 echo ""
 echo "Press Ctrl+C to stop."
 

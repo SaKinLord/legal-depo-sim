@@ -1,4 +1,4 @@
-"""LoRA fine-tuning hyperparameters for Qwen 3.5-2B witness adapter.
+"""LoRA fine-tuning hyperparameters for Qwen 3.5-4B witness adapter.
 
 All values are tuned for GTX 1650 (4GB VRAM) with QLoRA + Unsloth
 gradient checkpointing. Do not increase batch size or sequence length
@@ -35,7 +35,7 @@ class LoRAConfig:
         output_dir: Directory to save adapter weights.
     """
 
-    model_name: str = os.environ.get("LORA_MODEL_NAME", "unsloth/Qwen3.5-2B")
+    model_name: str = os.environ.get("LORA_MODEL_NAME", "unsloth/Qwen3.5-4B")
     rank: int = int(os.environ.get("LORA_RANK", "8"))
     lora_alpha: int = int(os.environ.get("LORA_ALPHA", "8"))
     lora_dropout: float = 0.0
