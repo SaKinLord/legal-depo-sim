@@ -120,9 +120,9 @@ class TestObjectionClassifier:
             call_args = mock_logger.info.call_args_list[-1]
             assert "elapsed_ms" in call_args.kwargs
 
-    def test_classifier_cpu_only(self):
-        """Verify device is 'cpu' in config."""
-        assert CLASSIFIER_DEVICE == "cpu"
+    def test_classifier_device_default(self):
+        """Verify default device is 'cuda' in config."""
+        assert CLASSIFIER_DEVICE == "cuda"
 
 
 # ---------------------------------------------------------------------------

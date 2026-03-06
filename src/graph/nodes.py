@@ -237,7 +237,7 @@ async def retrieve_context(state: DepositionState) -> dict:
 
     Calls VectorStore + embedder directly rather than through the MCP
     client to avoid serialisation overhead for in-process retrieval.
-    The graph calls this deterministically every turn — the 0.8B LLM
+    The graph calls this deterministically every turn — the 2B LLM
     never decides when to search.
 
     On failure (Weaviate down, empty results, etc.) returns empty

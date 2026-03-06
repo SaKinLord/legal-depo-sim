@@ -1,7 +1,7 @@
 """Embedding pipeline for the RAG system.
 
 Uses all-MiniLM-L6-v2 (384-dim, ~80MB) on CPU. The GPU is reserved
-exclusively for Qwen 3.5-0.8B via llama-server.
+exclusively for Qwen 3.5-2B via llama-server.
 """
 
 from __future__ import annotations

@@ -175,7 +175,7 @@ async def health() -> HealthResponse:
     """Return API status and configured model info."""
     return HealthResponse(
         status="ok",
-        model=os.environ.get("LLM_MODEL", "qwen3.5-0.8b"),
+        model=os.environ.get("LLM_MODEL", "qwen3.5-2b"),
         llm_base_url=os.environ.get("LLM_BASE_URL", "http://localhost:8000/v1"),
     )
 

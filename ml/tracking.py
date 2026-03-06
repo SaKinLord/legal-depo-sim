@@ -153,7 +153,7 @@ class DepositionTracker:
         """Log model metadata as MLflow tags.
 
         Args:
-            model_name: Model identifier (e.g. "qwen3.5-0.8b").
+            model_name: Model identifier (e.g. "qwen3.5-2b").
             quantization: Quantization format (e.g. "Q4_K_M").
             vram_usage_mb: Estimated VRAM usage in megabytes.
         """

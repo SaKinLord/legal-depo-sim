@@ -239,7 +239,7 @@ def _run_turn(turn_num: int, question: dict) -> None:
         llm_ms = (time.perf_counter() - t0) * 1000
         _print_stage(
             "Witness LLM",
-            f"Qwen 3.5-0.8B (temp=0.7, max_tokens=200)",
+            "Qwen 3.5-2B (temp=0.7, max_tokens=200)",
             llm_ms,
         )
         print(f"\n  [WITNESS] {witness_text}")

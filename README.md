@@ -1,6 +1,6 @@
 # Legal Mock Deposition Simulator
 
-> **Voice-first AI training tool for lawyers** — junior attorneys cross-examine an AI witness while opposing counsel interrupts with real-time objections, all powered by a self-hosted 0.8B model on consumer hardware.
+> **Voice-first AI training tool for lawyers** — junior attorneys cross-examine an AI witness while opposing counsel interrupts with real-time objections, all powered by a self-hosted 2B model on consumer hardware.
 
 [![CI](https://github.com/SaKinLord/legal-depo-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/SaKinLord/legal-depo-sim/actions/workflows/ci.yml)
 ![Tests](https://img.shields.io/badge/tests-148_passing-brightgreen)
@@ -13,7 +13,7 @@
 
 Most AI portfolio projects call a cloud API. This one runs a complete multi-agent voice system on a **GTX 1650 with 4 GB VRAM** — engineering under real constraints.
 
-The 0.8B LLM generates witness speech and mentor feedback. Everything else is offloaded to purpose-built CPU models: a **DeBERTa classifier** decides objections in <50 ms, **MiniLM embeddings** detect contradictions in ~20 ms, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
+The 2B LLM generates witness speech and mentor feedback. The **DeBERTa classifier** runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~5-10 ms. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
 
 ---
 
@@ -66,9 +66,9 @@ setup → start → user_input → retrieve_context → objection_check
 
 | Component | Technology | Runs On |
 |-----------|-----------|---------|
-| LLM | Qwen 3.5-0.8B (Q4_K_M GGUF) via llama.cpp | GPU (GTX 1650, ~2.8 GB VRAM) |
+| LLM | Qwen 3.5-2B (Q4_K_M GGUF) via llama.cpp | GPU (GTX 1650, ~1.5 GB VRAM) |
 | Orchestration | LangGraph + FastAPI | CPU |
-| Objection classifier | DeBERTa-v3-base (zero-shot, 11 types) | CPU (<50 ms) |
+| Objection classifier | DeBERTa-v3-base (zero-shot, 11 types) | GPU fp16 (~350 MB, ~5-10 ms) |
 | Embeddings | all-MiniLM-L6-v2 (384-dim) | CPU |
 | Vector store | Weaviate | CPU |
 | STT | Deepgram Nova-2 (streaming WebSocket) | Cloud API |
@@ -102,8 +102,8 @@ pip install -e ".[dev]"
 
 ```bash
 # Requires huggingface-cli (pip install huggingface-hub)
-huggingface-cli download Qwen/Qwen3.5-0.8B-GGUF \
-  qwen3.5-0.8b-q4_k_m.gguf \
+huggingface-cli download unsloth/Qwen3.5-2B-GGUF \
+  Qwen3.5-2B-Q4_K_M.gguf \
   --local-dir ./serving/models/
 ```
 
@@ -111,7 +111,7 @@ huggingface-cli download Qwen/Qwen3.5-0.8B-GGUF \
 
 ```bash
 llama-server \
-  --model ./serving/models/qwen3.5-0.8b-q4_k_m.gguf \
+  --model ./serving/models/qwen3.5-2b-q4_k_m.gguf \
   --port 8000 \
   --n-gpu-layers 99 \
   --ctx-size 2048 \
@@ -159,7 +159,7 @@ pytest tests/ -v
 
 | Port | Service | Notes |
 |------|---------|-------|
-| 8000 | llama-server (Qwen 3.5-0.8B) | Runs on host, direct GPU access |
+| 8000 | llama-server (Qwen 3.5-2B) | Runs on host, direct GPU access |
 | 8080 | FastAPI gateway | REST + WebSocket |
 | 8090 | Weaviate | Vector store for RAG |
 | 8100 | MCP: document-repo | Case file retrieval |
@@ -312,10 +312,10 @@ Tests mock all external services (LLM, Weaviate, Deepgram, ElevenLabs) so they r
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Objection detection | DeBERTa classifier, not LLM | Classification needs <50 ms and high precision; 0.8B LLM is unreliable for yes/no decisions |
-| Embeddings | all-MiniLM-L6-v2 (CPU) | 384-dim is sufficient for legal text similarity; runs on CPU to keep GPU free for LLM |
-| Consistency checking | Embedding cosine similarity | Deterministic, ~20 ms on CPU; LLM can't reliably detect contradictions at 0.8B |
-| Prompt budget | 300 tokens system prompt | 0.8B model degrades past 2K input tokens; short prompts leave room for RAG context |
+| Objection detection | DeBERTa classifier (GPU fp16), not LLM | Classification needs ~5-10 ms and high precision; 2B LLM is unreliable for yes/no decisions |
+| Embeddings | all-MiniLM-L6-v2 (CPU) | 384-dim is sufficient for legal text similarity; runs on CPU to save GPU VRAM |
+| Consistency checking | Embedding cosine similarity | Deterministic, ~20 ms on CPU; LLM can't reliably detect contradictions at 2B |
+| Prompt budget | 300 tokens system prompt | 2B model degrades past 2K input tokens; short prompts leave room for RAG context |
 | RAG strategy | Top-2 chunks, 250 tokens each | 500-token RAG budget balances grounding quality vs. prompt length |
 | Guardrails | Regex + keyword, not NeMo | <1 ms deterministic; no ML model overhead for pattern-matching tasks |
 | Voice protocol | JSON-framed WebSocket | Simpler than raw binary; base64 audio with typed message routing |

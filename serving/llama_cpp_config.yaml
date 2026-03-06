@@ -1,8 +1,8 @@
-# llama.cpp server configuration for Qwen 3.5-0.8B
+# llama.cpp server configuration for Qwen 3.5-2B
 #
 # Hardware target: GTX 1650 (4GB VRAM)
-# Expected VRAM usage: ~2.8GB with Q4_K_M quantization
-# Leaves ~1.2GB headroom for CUDA overhead and OS display
+# VRAM budget: Qwen 2B (~1.5GB) + DeBERTa fp16 (~350MB) + KV cache (~300MB) = ~2.15GB
+# Leaves ~1.85GB headroom for CUDA overhead and OS display
 #
 # This file is loaded by start_server.sh and can also be read
 # via Python yaml.safe_load() for programmatic access.
@@ -12,12 +12,12 @@ server:
   port: 8000
 
 model:
-  path: "models/qwen3.5-0.8b-q4_k_m.gguf"
-  # Quantization: Q4_K_M (~533MB on disk, ~2.8GB VRAM at runtime)
-  # Source: unsloth/Qwen3.5-0.8B-GGUF (post-trained/instruct variant)
+  path: "models/qwen3.5-2b-q4_k_m.gguf"
+  # Quantization: Q4_K_M (~1.28GB on disk, ~1.5GB VRAM at runtime)
+  # Source: unsloth/Qwen3.5-2B-GGUF (post-trained/instruct variant)
 
 inference:
-  # Offload all layers to GPU — the 0.8B model fits entirely in 4GB VRAM
+  # Offload all layers to GPU — the 2B model fits in 4GB VRAM alongside DeBERTa
   n_gpu_layers: 99
   # Context window: 2048 tokens
   # Our prompts stay under 2000 input tokens + 200 max output = 2200

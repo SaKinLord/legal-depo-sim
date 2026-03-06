@@ -1,8 +1,8 @@
 """DeBERTa-based objection classifier for opposing counsel.
 
-Runs zero-shot classification on CPU to decide whether a user's question
-violates the Federal Rules of Evidence. Inference targets <50ms per call.
-The GPU is reserved for the Qwen 3.5-0.8B LLM — this model MUST stay on CPU.
+Runs zero-shot classification on GPU (fp16, ~350MB VRAM) to decide whether
+a user's question violates the Federal Rules of Evidence. Inference targets
+~5-10ms per call on GPU, <50ms on CPU fallback.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class ObjectionClassifier:
     """Zero-shot DeBERTa classifier for detecting objectionable questions.
 
     The model is loaded once at init and reused across all calls.
-    Runs exclusively on CPU to keep GPU VRAM free for the LLM.
+    Runs on GPU by default (fp16, ~350MB VRAM). Falls back to CPU via env var.
 
     Args:
         model_name: HuggingFace model ID. Defaults to config value.

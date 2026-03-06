@@ -98,13 +98,13 @@ class TestMLflowTracking:
         from ml.tracking import DepositionTracker
 
         tracker = DepositionTracker()
-        tracker.log_model_info("qwen3.5-0.8b", "Q4_K_M", 2800.0)
+        tracker.log_model_info("qwen3.5-2b", "Q4_K_M", 1500.0)
 
         mock_mlflow.set_tags.assert_called()
         tags = mock_mlflow.set_tags.call_args[0][0]
-        assert tags["model_name"] == "qwen3.5-0.8b"
+        assert tags["model_name"] == "qwen3.5-2b"
         assert tags["quantization"] == "Q4_K_M"
-        assert tags["vram_usage_mb"] == "2800.0"
+        assert tags["vram_usage_mb"] == "1500.0"
 
 
 # ---------------------------------------------------------------------------

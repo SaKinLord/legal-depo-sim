@@ -1,6 +1,6 @@
-"""Per-agent LLM presets for Qwen 3.5-0.8B.
+"""Per-agent LLM presets for Qwen 3.5-2B.
 
-Token budgets and temperatures are tuned to what the 0.8B model
+Token budgets and temperatures are tuned to what the 2B model
 can reliably produce for each agent role. See CLAUDE.md for rationale.
 
 Usage in graph nodes:

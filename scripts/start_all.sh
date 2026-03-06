@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-MODEL_PATH="serving/models/qwen3.5-0.8b-q4_k_m.gguf"
+MODEL_PATH="serving/models/qwen3.5-2b-q4_k_m.gguf"
 LLM_PORT=8000
 API_PORT=8080
 WEAVIATE_PORT=8090

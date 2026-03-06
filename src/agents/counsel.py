@@ -95,8 +95,8 @@ class OpposingCounsel:
     """Opposing counsel agent that evaluates questions for rule violations.
 
     Uses a two-stage pipeline:
-    1. DeBERTa classifier (CPU, <50ms) decides IF there's an objection.
-    2. LLM (Qwen 0.8B, temp=0.2, max_tokens=60) generates spoken text
+    1. DeBERTa classifier (GPU fp16, ~5-10ms) decides IF there's an objection.
+    2. LLM (Qwen 2B, temp=0.2, max_tokens=60) generates spoken text
        ONLY if DeBERTa fires. No objection = no LLM call.
 
     Args:

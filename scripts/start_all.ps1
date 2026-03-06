@@ -9,7 +9,7 @@
 
 $ErrorActionPreference = "Stop"
 
-$ModelPath = "serving\models\qwen3.5-0.8b-q4_k_m.gguf"
+$ModelPath = "serving\models\qwen3.5-2b-q4_k_m.gguf"
 $LlmPort = 8000
 $ApiPort = 8080
 $WeaviatePort = 8090

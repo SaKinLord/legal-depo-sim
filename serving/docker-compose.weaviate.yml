@@ -1,7 +1,7 @@
 # Weaviate vector store for document RAG
 #
 # Port map:
-#   8000  = llama-server (Qwen 3.5-0.8B)
+#   8000  = llama-server (Qwen 3.5-2B)
 #   8080  = FastAPI gateway
 #   8090  = Weaviate HTTP
 #   50051 = Weaviate gRPC

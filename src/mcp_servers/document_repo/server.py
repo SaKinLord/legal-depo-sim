@@ -6,7 +6,7 @@ Exposes four tools for the LangGraph agents:
   - list_documents: list available documents
   - ingest_document: chunk, embed, and store a new document
 
-The graph calls these tools deterministically — the 0.8B LLM never
+The graph calls these tools deterministically — the 2B LLM never
 decides when to search. Embeddings run on CPU only.
 """
 
