@@ -59,5 +59,6 @@ def get_llm(
         model=resolved_model,
         temperature=temperature,
         max_tokens=max_tokens,
+        request_timeout=120,
         extra_body={"thinking": False},
     )

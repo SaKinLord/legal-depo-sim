@@ -172,7 +172,7 @@ def main() -> None:
     print("  LEGAL MOCK DEPOSITION SIMULATOR — Live Demo")
     print("="*70)
 
-    with httpx.Client() as client:
+    with httpx.Client(timeout=120.0) as client:
         # Health check
         print("\nChecking API health...")
         _check_health(client)
