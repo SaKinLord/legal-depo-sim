@@ -22,23 +22,32 @@ from src.classifier.config import (
 logger = structlog.get_logger()
 
 
-# Objection type → FRE rule number mapping (mirrors rules-of-evidence MCP)
-OBJECTION_RULES: dict[str, str] = {
-    "hearsay": "802",
-    "leading": "611(c)",
-    "relevance": "401",
-    "speculation": "602",
-    "foundation": "602",
-    "compound": "611(a)",
-    "argumentative": "611(a)",
-    "asked_and_answered": "611(a)",
-    "narrative": "611(a)",
-    "assumes_facts": "611(a)",
-    "best_evidence": "1002",
-}
+# NLI labels paired with their short objection type and FRE rule.
+# Each label forms a hypothesis: "This question is objectionable because it is {label}."
+#
+# Consolidated to 6 labels that NLI can reliably discriminate:
+#   - "foundation" merged into "speculation" (both FRE 602)
+#   - "narrative" dropped (objection to the answer, not the question)
+#   - "argumentative" merged into "leading" (NLI conflates adversarial question forms)
+#   - "assumes_facts" merged into "leading" (suggestive question form)
+#   - "best_evidence" dropped (very rare, high false-positive rate in NLI)
+_LABEL_DEFS: list[tuple[str, str, str]] = [
+    ("hearsay", "hearsay", "802"),
+    ("leading", "leading", "611(c)"),
+    ("irrelevant", "relevance", "401"),
+    ("speculation", "speculation", "602"),
+    ("compound", "compound", "611(a)"),
+    ("asked and answered", "asked_and_answered", "611(a)"),
+]
 
-# Labels used for zero-shot classification
-CANDIDATE_LABELS: list[str] = list(OBJECTION_RULES.keys())
+# Descriptive labels sent to the zero-shot pipeline
+CANDIDATE_LABELS: list[str] = [desc for desc, _, _ in _LABEL_DEFS]
+
+# Descriptive label → short objection type (for API responses and logs)
+_LABEL_TO_TYPE: dict[str, str] = {desc: short for desc, short, _ in _LABEL_DEFS}
+
+# Short objection type → FRE rule number (mirrors rules-of-evidence MCP)
+OBJECTION_RULES: dict[str, str] = {short: rule for _, short, rule in _LABEL_DEFS}
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,13 +134,16 @@ class ObjectionClassifier:
         top_label: str = result["labels"][0]
         top_score: float = result["scores"][0]
 
+        # Map descriptive NLI label back to short objection type
+        objection_type = _LABEL_TO_TYPE.get(top_label, top_label)
+
         elapsed_ms = (time.perf_counter() - start) * 1000
         should_object = top_score >= self._threshold
 
         logger.info(
             "objection_classified",
             question=question[:80],
-            top_label=top_label,
+            top_label=objection_type,
             confidence=round(top_score, 4),
             should_object=should_object,
             elapsed_ms=round(elapsed_ms, 1),
@@ -139,7 +151,7 @@ class ObjectionClassifier:
 
         return ObjectionResult(
             should_object=should_object,
-            objection_type=top_label,
+            objection_type=objection_type,
             confidence=top_score,
-            rule_number=OBJECTION_RULES.get(top_label, "611(a)"),
+            rule_number=OBJECTION_RULES.get(objection_type, "611(a)"),
         )

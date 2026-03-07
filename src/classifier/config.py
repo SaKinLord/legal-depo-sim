@@ -15,4 +15,4 @@ CLASSIFIER_MODEL: str = os.environ.get(
 
 CLASSIFIER_DEVICE: str = os.environ.get("CLASSIFIER_DEVICE", "cuda")
 
-OBJECTION_THRESHOLD: float = float(os.environ.get("OBJECTION_THRESHOLD", "0.5"))
+OBJECTION_THRESHOLD: float = float(os.environ.get("OBJECTION_THRESHOLD", "0.65"))

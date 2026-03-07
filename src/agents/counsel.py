@@ -60,33 +60,13 @@ _OBJECTION_RULES_DATA: dict[str, dict[str, str]] = {
         "rule_number": "602",
         "title": "Need for Personal Knowledge",
     },
-    "foundation": {
-        "rule_number": "602",
-        "title": "Need for Personal Knowledge",
-    },
     "compound": {
-        "rule_number": "611(a)",
-        "title": "Control by the Court",
-    },
-    "argumentative": {
         "rule_number": "611(a)",
         "title": "Control by the Court",
     },
     "asked_and_answered": {
         "rule_number": "611(a)",
         "title": "Control by the Court",
-    },
-    "narrative": {
-        "rule_number": "611(a)",
-        "title": "Control by the Court",
-    },
-    "assumes_facts": {
-        "rule_number": "611(a)",
-        "title": "Control by the Court",
-    },
-    "best_evidence": {
-        "rule_number": "1002",
-        "title": "Best Evidence Rule",
     },
 }
 

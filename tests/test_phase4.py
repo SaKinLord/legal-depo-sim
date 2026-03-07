@@ -30,8 +30,20 @@ from src.classifier.objection_model import (
 # ---------------------------------------------------------------------------
 
 
-def _make_mock_pipeline(top_label: str = "leading", top_score: float = 0.85):
-    """Return a mock transformers pipeline that returns a fixed result."""
+def _make_mock_pipeline(top_type: str = "leading", top_score: float = 0.85):
+    """Return a mock transformers pipeline that returns a fixed result.
+
+    Args:
+        top_type: Short objection type (e.g. "hearsay"). Resolved to the
+            descriptive NLI label that the real pipeline would return.
+        top_score: Confidence score for the top label.
+    """
+    from src.classifier.objection_model import _LABEL_TO_TYPE
+
+    # Reverse lookup: short type → descriptive label
+    type_to_label = {v: k for k, v in _LABEL_TO_TYPE.items()}
+    top_label = type_to_label[top_type]
+
     mock_pipe = MagicMock()
     mock_pipe.return_value = {
         "labels": [top_label] + [lbl for lbl in CANDIDATE_LABELS if lbl != top_label],
@@ -63,7 +75,7 @@ class TestObjectionClassifier:
     def test_classify_objection_found(self, mock_pipeline_factory):
         """Returns should_object=True with correct type when confidence > threshold."""
         mock_pipeline_factory.return_value = _make_mock_pipeline(
-            top_label="hearsay",
+            top_type="hearsay",
             top_score=0.90,
         )
         clf = ObjectionClassifier(threshold=0.7)
@@ -78,7 +90,7 @@ class TestObjectionClassifier:
     def test_classify_no_objection(self, mock_pipeline_factory):
         """Returns should_object=False when confidence < threshold."""
         mock_pipeline_factory.return_value = _make_mock_pipeline(
-            top_label="leading",
+            top_type="leading",
             top_score=0.3,
         )
         clf = ObjectionClassifier(threshold=0.7)
@@ -89,25 +101,23 @@ class TestObjectionClassifier:
 
     @patch("src.classifier.objection_model.pipeline")
     def test_classify_all_types(self, mock_pipeline_factory):
-        """Each of the 11 objection types is a valid CANDIDATE_LABELS entry."""
+        """Each of the 6 objection types has a descriptive label and FRE rule."""
         expected_types = {
             "hearsay",
             "leading",
             "relevance",
             "speculation",
-            "foundation",
             "compound",
-            "argumentative",
             "asked_and_answered",
-            "narrative",
-            "assumes_facts",
-            "best_evidence",
         }
-        assert set(CANDIDATE_LABELS) == expected_types
-        assert len(CANDIDATE_LABELS) == 11
-        # Each type maps to a rule number
+        assert set(OBJECTION_RULES.keys()) == expected_types
+        assert len(CANDIDATE_LABELS) == 6
+        # Each descriptive label maps back to a short type via _LABEL_TO_TYPE
+        from src.classifier.objection_model import _LABEL_TO_TYPE
+
         for label in CANDIDATE_LABELS:
-            assert label in OBJECTION_RULES
+            assert label in _LABEL_TO_TYPE
+            assert _LABEL_TO_TYPE[label] in OBJECTION_RULES
 
     @patch("src.classifier.objection_model.pipeline")
     def test_classifier_timing_logged(self, mock_pipeline_factory, caplog):
