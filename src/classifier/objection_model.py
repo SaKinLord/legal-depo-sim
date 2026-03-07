@@ -119,6 +119,7 @@ class ObjectionClassifier:
             text,
             candidate_labels=CANDIDATE_LABELS,
             hypothesis_template="This question is objectionable because it is {}.",
+            multi_label=True,
         )
 
         top_label: str = result["labels"][0]

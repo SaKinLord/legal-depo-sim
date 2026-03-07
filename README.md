@@ -68,7 +68,7 @@ setup → start → user_input → retrieve_context → objection_check
 |-----------|-----------|---------|
 | LLM | Qwen 3.5-4B (Q4_K_M GGUF) via llama.cpp | GPU (GTX 1650, ~2.7 GB VRAM) |
 | Orchestration | LangGraph + FastAPI | CPU |
-| Objection classifier | DeBERTa-v3-base (zero-shot, 11 types) | GPU fp16 (~350 MB, ~5-10 ms) |
+| Objection classifier | DeBERTa-v3-base-mnli-fever-anli (zero-shot, 11 types) | GPU fp16 (~350 MB, ~5-10 ms) |
 | Embeddings | all-MiniLM-L6-v2 (384-dim) | CPU |
 | Vector store | Weaviate | CPU |
 | STT | Deepgram Nova-2 (streaming WebSocket) | Cloud API |
@@ -113,7 +113,7 @@ huggingface-cli download unsloth/Qwen3.5-4B-GGUF \
 llama-server \
   --model ./serving/models/qwen3.5-4b-q4_k_m.gguf \
   --port 8000 \
-  --n-gpu-layers 99 \
+  --n-gpu-layers 999 \
   --ctx-size 2048 \
   --threads 4 \
   --flash-attn

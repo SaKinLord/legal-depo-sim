@@ -85,7 +85,7 @@ services:
   #     --model /models/qwen3.5-4b-q4_k_m.gguf
   #     --host 0.0.0.0
   #     --port 8000
-  #     --n-gpu-layers 99
+  #     --n-gpu-layers 999
   #     --ctx-size 2048
   #     --threads 4
   #     --flash-attn

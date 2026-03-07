@@ -74,6 +74,17 @@ if [ ! -f "${MODEL_PATH}" ]; then
 fi
 echo "  [OK] model file"
 
+# CUDA backend library (required for GPU offload)
+LLAMA_BIN="$(command -v llama-server)"
+LLAMA_DIR="$(dirname "${LLAMA_BIN}")"
+if [ -f "${LLAMA_DIR}/ggml-cuda.dll" ] || [ -f "${LLAMA_DIR}/libggml-cuda.so" ]; then
+    echo "  [OK] CUDA backend (${LLAMA_DIR})"
+else
+    echo "  [WARN] ggml-cuda.dll / libggml-cuda.so not found in ${LLAMA_DIR}"
+    echo "         Model will fall back to CPU (~5x slower)."
+    echo "         Rebuild llama.cpp with: cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release"
+fi
+
 # .env
 if [ ! -f ".env" ]; then
     echo "[WARN] .env not found. Copying from .env.example..."
@@ -96,7 +107,7 @@ llama-server \
     --model "${MODEL_PATH}" \
     --host 0.0.0.0 \
     --port "${LLM_PORT}" \
-    --n-gpu-layers 99 \
+    --n-gpu-layers 999 \
     --ctx-size 2048 \
     --threads 4 \
     --flash-attn &

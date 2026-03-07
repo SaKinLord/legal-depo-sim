@@ -67,6 +67,18 @@ if (-not (Get-Command llama-server -ErrorAction SilentlyContinue)) {
 }
 Write-Host "  [OK] llama-server"
 
+# CUDA backend library (required for GPU offload)
+$LlamaExe = (Get-Command llama-server).Source
+$LlamaDir = Split-Path $LlamaExe -Parent
+$CudaDll = Join-Path $LlamaDir "ggml-cuda.dll"
+if (Test-Path $CudaDll) {
+    Write-Host "  [OK] CUDA backend ($LlamaDir)"
+} else {
+    Write-Host "  [WARN] ggml-cuda.dll not found in $LlamaDir" -ForegroundColor Yellow
+    Write-Host "         Model will fall back to CPU (~5x slower)."
+    Write-Host "         Rebuild llama.cpp with: cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release"
+}
+
 # Model file
 if (-not (Test-Path $ModelPath)) {
     Write-Host "[ERROR] Model not found: $ModelPath" -ForegroundColor Red
@@ -97,7 +109,7 @@ $LlamaProcess = Start-Process -FilePath "llama-server" -ArgumentList @(
     "--model", $ModelPath,
     "--host", "0.0.0.0",
     "--port", $LlmPort,
-    "--n-gpu-layers", "99",
+    "--n-gpu-layers", "999",
     "--ctx-size", "2048",
     "--threads", "4",
     "--flash-attn"

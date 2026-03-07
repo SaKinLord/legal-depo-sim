@@ -61,6 +61,20 @@ if [ ! -f "${MODEL_FULL_PATH}" ]; then
     exit 1
 fi
 
+# Check for CUDA backend library next to llama-server binary.
+# Without it, the model silently falls back to CPU (~5x slower).
+LLAMA_BIN="$(command -v llama-server)"
+LLAMA_DIR="$(dirname "${LLAMA_BIN}")"
+if [ -f "${LLAMA_DIR}/ggml-cuda.dll" ] || [ -f "${LLAMA_DIR}/libggml-cuda.so" ]; then
+    echo "  [OK] CUDA backend found in ${LLAMA_DIR}"
+else
+    echo "WARNING: ggml-cuda.dll (Windows) or libggml-cuda.so (Linux) not found in ${LLAMA_DIR}"
+    echo "  The model will load on CPU instead of GPU (~5x slower)."
+    echo "  Rebuild llama.cpp with CUDA:"
+    echo "    cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release"
+    echo ""
+fi
+
 # --- Build CLI flags ---
 
 FLAGS=(

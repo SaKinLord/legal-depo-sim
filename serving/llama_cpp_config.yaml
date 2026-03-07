@@ -18,7 +18,7 @@ model:
 
 inference:
   # Offload all layers to GPU — the 4B model fits in 4GB VRAM alongside DeBERTa
-  n_gpu_layers: 99
+  n_gpu_layers: 999
   # Context window: 2048 tokens
   # Our prompts stay under 2000 input tokens + 200 max output = 2200
   # 2048 context with some KV cache overhead is sufficient
