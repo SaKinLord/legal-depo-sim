@@ -267,6 +267,10 @@ class VoicePipeline:
         self.is_witness_speaking = True
         await self._send_status("speaking")
 
+        # Switch TTS voice to match the speaker role
+        voice_id = self.voice_config.voice_id_for_speaker(speaker)
+        session.tts_client.set_voice(voice_id)
+
         try:
             async for chunk in session.tts_client.synthesize_stream(text):
                 if not self.is_witness_speaking:

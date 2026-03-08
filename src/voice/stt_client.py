@@ -1,6 +1,6 @@
 """Deepgram STT client — streaming and batch speech-to-text.
 
-Wraps the Deepgram Nova-2 SDK for low-latency speech recognition.
+Wraps the Deepgram Nova-2 SDK (v6) for low-latency speech recognition.
 All audio streams use WebSockets per voice-rules.md.
 """
 
@@ -11,13 +11,10 @@ from collections.abc import AsyncGenerator
 from typing import Any, Callable
 
 import structlog
-from deepgram import (
-    DeepgramClient,
-    DeepgramClientOptions,
-    LiveOptions,
-    LiveTranscriptionEvents,
-    PrerecordedOptions,
-)
+from deepgram import DeepgramClient
+from deepgram.core.events import EventType
+from deepgram.listen.v1.types.listen_v1results import ListenV1Results
+from deepgram.listen.v1.types.listen_v1utterance_end import ListenV1UtteranceEnd
 
 from src.voice.config import VoiceConfig
 
@@ -39,10 +36,7 @@ class DeepgramSTTClient:
         """
         config.require_stt()
         self.config = config
-        self._client = DeepgramClient(
-            config.deepgram_api_key,
-            config=DeepgramClientOptions(verbose=False),
-        )
+        self._client = DeepgramClient(api_key=config.deepgram_api_key)
         self._live_connection: Any = None
         self._transcript_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._on_transcript: Callable[[str, bool], None] | None = None
@@ -53,7 +47,7 @@ class DeepgramSTTClient:
         """Transcribe pre-recorded audio (batch mode).
 
         Args:
-            audio_bytes: Raw audio bytes (WAV or supported format).
+            audio_bytes: Raw audio bytes (WAV, MP3, or supported format).
 
         Returns:
             Transcribed text, or empty string on transient error.
@@ -62,20 +56,17 @@ class DeepgramSTTClient:
             PermissionError: On authentication failure.
         """
         try:
-            options = PrerecordedOptions(
+            response = await asyncio.to_thread(
+                self._client.listen.v1.media.transcribe_file,
+                request=audio_bytes,
                 model=self.config.stt_model,
                 language=self.config.stt_language,
-                sample_rate=self.config.stt_sample_rate,
                 smart_format=True,
                 punctuate=True,
             )
-            payload = {"buffer": audio_bytes}
-            response = await asyncio.to_thread(
-                self._client.listen.rest.v("1").transcribe_file,
-                payload,
-                options,
+            transcript = (
+                response.results.channels[0].alternatives[0].transcript
             )
-            transcript = response.results.channels[0].alternatives[0].transcript
             logger.info(
                 "stt_batch_transcription",
                 length=len(audio_bytes),
@@ -97,49 +88,40 @@ class DeepgramSTTClient:
         Yields:
             Dicts with keys: text (str), is_final (bool), speech_final (bool).
 
-        Usage:
+        Usage::
+
             async for event in client.start_stream():
                 if event["is_final"]:
                     process(event["text"])
         """
-        options = LiveOptions(
+        threshold = str(self.config.silence_threshold_ms)
+
+        connection_iter = self._client.listen.v1.connect(
             model=self.config.stt_model,
             language=self.config.stt_language,
-            sample_rate=self.config.stt_sample_rate,
+            sample_rate=str(self.config.stt_sample_rate),
             encoding="linear16",
-            channels=1,
-            smart_format=True,
-            punctuate=True,
-            interim_results=True,
-            utterance_end_ms=str(self.config.silence_threshold_ms),
-            vad_events=True,
+            channels="1",
+            smart_format="true",
+            punctuate="true",
+            interim_results="true",
+            endpointing=threshold,
+            utterance_end_ms=threshold,
+            vad_events="true",
         )
 
-        self._live_connection = self._client.listen.asyncwebsocket.v("1")
+        # The connect() iterator yields a V1SocketClient
+        self._live_connection = next(connection_iter)
         connection = self._live_connection
 
         # Clear the queue for a fresh session
         while not self._transcript_queue.empty():
             self._transcript_queue.get_nowait()
 
-        connection.on(
-            LiveTranscriptionEvents.Transcript,
-            self._handle_transcript,
-        )
-        connection.on(
-            LiveTranscriptionEvents.UtteranceEnd,
-            self._handle_utterance_end,
-        )
-        connection.on(
-            LiveTranscriptionEvents.Error,
-            self._handle_error,
-        )
+        connection.on(EventType.MESSAGE, self._handle_message)
+        connection.on(EventType.ERROR, self._handle_error)
 
-        started = await connection.start(options)
-        if not started:
-            logger.error("stt_stream_start_failed")
-            return
-
+        connection.start_listening()
         logger.info("stt_stream_started", model=self.config.stt_model)
 
         try:
@@ -153,7 +135,9 @@ class DeepgramSTTClient:
                     yield event
 
                     if self._on_transcript and event.get("text"):
-                        self._on_transcript(event["text"], event.get("is_final", False))
+                        self._on_transcript(
+                            event["text"], event.get("is_final", False)
+                        )
                     if self._on_utterance_end and event.get("utterance_end"):
                         self._on_utterance_end()
 
@@ -172,7 +156,7 @@ class DeepgramSTTClient:
             logger.warning("stt_send_audio_no_connection")
             return
         try:
-            await self._live_connection.send(audio_chunk)
+            self._live_connection.send_media(audio_chunk)
         except Exception as exc:
             logger.error("stt_send_audio_error", error=str(exc))
 
@@ -199,9 +183,18 @@ class DeepgramSTTClient:
         """
         self._on_utterance_end = callback
 
-    async def _handle_transcript(
-        self, _connection: Any, result: Any, **_kwargs: Any
-    ) -> None:
+    def _handle_message(self, message: Any) -> None:
+        """Handle an incoming message from the Deepgram WebSocket.
+
+        Dispatches to transcript or utterance-end handling based on
+        the message type.
+        """
+        if isinstance(message, ListenV1Results):
+            self._handle_transcript(message)
+        elif isinstance(message, ListenV1UtteranceEnd):
+            self._handle_utterance_end_event()
+
+    def _handle_transcript(self, result: ListenV1Results) -> None:
         """Handle incoming transcript from Deepgram WebSocket."""
         try:
             transcript = result.channel.alternatives[0].transcript
@@ -209,7 +202,7 @@ class DeepgramSTTClient:
             speech_final = getattr(result, "speech_final", False)
 
             if transcript:
-                await self._transcript_queue.put(
+                self._transcript_queue.put_nowait(
                     {
                         "text": transcript,
                         "is_final": is_final,
@@ -219,11 +212,9 @@ class DeepgramSTTClient:
         except (AttributeError, IndexError) as exc:
             logger.warning("stt_transcript_parse_error", error=str(exc))
 
-    async def _handle_utterance_end(
-        self, _connection: Any, _result: Any, **_kwargs: Any
-    ) -> None:
+    def _handle_utterance_end_event(self) -> None:
         """Handle utterance end event (silence detected)."""
-        await self._transcript_queue.put(
+        self._transcript_queue.put_nowait(
             {
                 "text": "",
                 "is_final": True,
@@ -232,7 +223,7 @@ class DeepgramSTTClient:
             }
         )
 
-    async def _handle_error(self, _connection: Any, error: Any, **_kwargs: Any) -> None:
+    def _handle_error(self, error: Any) -> None:
         """Handle Deepgram WebSocket error."""
         logger.error("stt_stream_error", error=str(error))
 
@@ -240,7 +231,7 @@ class DeepgramSTTClient:
         """Close the live WebSocket connection."""
         if self._live_connection is not None:
             try:
-                await self._live_connection.finish()
+                self._live_connection.send_close_stream()
             except Exception as exc:
                 logger.warning("stt_close_error", error=str(exc))
             finally:

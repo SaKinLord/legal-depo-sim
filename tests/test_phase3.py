@@ -55,7 +55,7 @@ class TestVoiceConfig:
         assert config.stt_sample_rate == 16000
         assert config.tts_model == "eleven_turbo_v2"
         assert config.tts_output_format == "mp3_44100_128"
-        assert config.silence_threshold_ms == 1000
+        assert config.silence_threshold_ms == 1500
         assert config.deepgram_api_key == ""
         assert config.elevenlabs_api_key == ""
 
@@ -125,7 +125,7 @@ class TestSTTClient:
             mock_response = MagicMock()
             mock_response.results = mock_results
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.return_value = mock_response
+            mock_dg.return_value.listen.v1.media.transcribe_file.return_value = mock_response
 
             config = VoiceConfig(deepgram_api_key="test-key")
             client = DeepgramSTTClient(config)
@@ -139,7 +139,7 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = Exception(
+            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = Exception(
                 "401 Unauthorized"
             )
 
@@ -155,7 +155,7 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.rest.v.return_value.transcribe_file.side_effect = Exception(
+            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = Exception(
                 "500 Internal Server Error"
             )
 

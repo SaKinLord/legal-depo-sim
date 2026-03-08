@@ -31,8 +31,11 @@ class VoiceConfig:
         stt_sample_rate: Audio sample rate in Hz.
         tts_model: ElevenLabs model identifier.
         tts_voice_id: Default ElevenLabs voice ID.
+        tts_witness_voice_id: Voice for witness (neutral).
+        tts_counsel_voice_id: Voice for opposing counsel (sharp).
+        tts_mentor_voice_id: Voice for mentor feedback (calm).
         tts_output_format: Audio output format for TTS.
-        silence_threshold_ms: Pause duration (ms) for end-of-utterance detection.
+        silence_threshold_ms: Pause duration (ms) for endpointing.
     """
 
     deepgram_api_key: str = ""
@@ -41,9 +44,12 @@ class VoiceConfig:
     stt_language: str = "en"
     stt_sample_rate: int = 16000
     tts_model: str = "eleven_turbo_v2"
-    tts_voice_id: str = "21m00Tcm4TlvDq8ikWAM"
+    tts_voice_id: str = "cjVigY5qzO86Huf0OWal"
+    tts_witness_voice_id: str = "cjVigY5qzO86Huf0OWal"
+    tts_counsel_voice_id: str = "pNInz6obpgDQGcFmaJgB"
+    tts_mentor_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"
     tts_output_format: str = "mp3_44100_128"
-    silence_threshold_ms: int = 1000
+    silence_threshold_ms: int = 1500
 
     @property
     def stt_enabled(self) -> bool:
@@ -84,6 +90,22 @@ class VoiceConfig:
                 "Set it in your .env file or environment variables."
             )
 
+    def voice_id_for_speaker(self, speaker: str) -> str:
+        """Return the TTS voice ID for a given speaker role.
+
+        Args:
+            speaker: One of "witness", "counsel", or "mentor".
+
+        Returns:
+            ElevenLabs voice ID string.
+        """
+        mapping = {
+            "witness": self.tts_witness_voice_id,
+            "counsel": self.tts_counsel_voice_id,
+            "mentor": self.tts_mentor_voice_id,
+        }
+        return mapping.get(speaker, self.tts_voice_id)
+
     def require_voice(self) -> None:
         """Raise if either voice API key is missing.
 
@@ -107,9 +129,20 @@ def load_voice_config() -> VoiceConfig:
         stt_language=os.environ.get("STT_LANGUAGE", "en"),
         stt_sample_rate=int(os.environ.get("STT_SAMPLE_RATE", "16000")),
         tts_model=os.environ.get("TTS_MODEL", "eleven_turbo_v2"),
-        tts_voice_id=os.environ.get("TTS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM"),
+        tts_voice_id=os.environ.get(
+            "TTS_VOICE_ID", "cjVigY5qzO86Huf0OWal"
+        ),
+        tts_witness_voice_id=os.environ.get(
+            "TTS_VOICE_WITNESS", "cjVigY5qzO86Huf0OWal"
+        ),
+        tts_counsel_voice_id=os.environ.get(
+            "TTS_VOICE_COUNSEL", "pNInz6obpgDQGcFmaJgB"
+        ),
+        tts_mentor_voice_id=os.environ.get(
+            "TTS_VOICE_MENTOR", "JBFqnCBsd6RMkjVDRZzb"
+        ),
         tts_output_format=os.environ.get("TTS_OUTPUT_FORMAT", "mp3_44100_128"),
-        silence_threshold_ms=int(os.environ.get("SILENCE_THRESHOLD_MS", "1000")),
+        silence_threshold_ms=int(os.environ.get("SILENCE_THRESHOLD_MS", "1500")),
     )
 
     if config.voice_enabled:
