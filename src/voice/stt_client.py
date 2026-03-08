@@ -64,9 +64,7 @@ class DeepgramSTTClient:
                 smart_format=True,
                 punctuate=True,
             )
-            transcript = (
-                response.results.channels[0].alternatives[0].transcript
-            )
+            transcript = response.results.channels[0].alternatives[0].transcript
             logger.info(
                 "stt_batch_transcription",
                 length=len(audio_bytes),
@@ -135,9 +133,7 @@ class DeepgramSTTClient:
                     yield event
 
                     if self._on_transcript and event.get("text"):
-                        self._on_transcript(
-                            event["text"], event.get("is_final", False)
-                        )
+                        self._on_transcript(event["text"], event.get("is_final", False))
                     if self._on_utterance_end and event.get("utterance_end"):
                         self._on_utterance_end()
 

@@ -125,7 +125,9 @@ class TestSTTClient:
             mock_response = MagicMock()
             mock_response.results = mock_results
 
-            mock_dg.return_value.listen.v1.media.transcribe_file.return_value = mock_response
+            mock_dg.return_value.listen.v1.media.transcribe_file.return_value = (
+                mock_response
+            )
 
             config = VoiceConfig(deepgram_api_key="test-key")
             client = DeepgramSTTClient(config)
@@ -139,8 +141,8 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = Exception(
-                "401 Unauthorized"
+            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = (
+                Exception("401 Unauthorized")
             )
 
             config = VoiceConfig(deepgram_api_key="bad-key")
@@ -155,8 +157,8 @@ class TestSTTClient:
         with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
             from src.voice.stt_client import DeepgramSTTClient
 
-            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = Exception(
-                "500 Internal Server Error"
+            mock_dg.return_value.listen.v1.media.transcribe_file.side_effect = (
+                Exception("500 Internal Server Error")
             )
 
             config = VoiceConfig(deepgram_api_key="test-key")
