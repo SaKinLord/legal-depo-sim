@@ -13,6 +13,9 @@ serving/models/
 *.dll
 *.exe
 
+# Training data and transcripts
+data/
+
 # MLOps artifacts
 ml/mlruns/
 ml/reports/
