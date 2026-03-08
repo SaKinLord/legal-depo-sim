@@ -48,6 +48,9 @@ packages = ["src"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "gpu: requires GPU and live services (llama-server, Weaviate)",
+]
 
 [tool.ruff]
 target-version = "py311"

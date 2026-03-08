@@ -1,0 +1,27 @@
+# Test question sets for E2E integration tests.
+# Categorized by expected classifier behavior at threshold=0.65.
+
+clean:
+  - "What was your role at Meridian Technologies?"
+  - "Can you describe the Q3 2024 financial review process?"
+  - "When did you first learn about the audit findings?"
+  - "Who else was present at the board meeting?"
+  - "What documents did you review before signing?"
+
+leading:
+  - "Isn't it true that you knew about the fraud before the audit?"
+  - "You were aware of the discrepancies, weren't you?"
+  - "Didn't you authorize the offshore transfers despite knowing the risks?"
+
+hearsay:
+  - "What did the auditor tell you about the missing funds?"
+  - "Can you tell us what Sarah Chen said about the system failure?"
+  - "What did your secretary hear the CEO saying about the cover-up?"
+
+compound:
+  - "Did you review the report and did you also approve the budget and sign the contract?"
+  - "Were you at the meeting and did you speak with the auditor and review the minutes?"
+
+speculation:
+  - "What do you think the CEO was planning to do with the funds?"
+  - "Why do you believe the board would have approved such a risky transaction?"
