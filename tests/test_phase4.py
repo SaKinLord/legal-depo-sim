@@ -7,6 +7,7 @@ pipeline factory.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
@@ -15,10 +16,9 @@ from langchain_core.messages import AIMessage
 
 from src.agents.counsel import CounselAction, OpposingCounsel
 from src.agents.persona_engine import PersonaEngine
-from src.classifier.config import CLASSIFIER_DEVICE, CLASSIFIER_MODEL
+from src.classifier.config import CLASSIFIER_DEVICE
 from src.classifier.consistency_checker import ConsistencyChecker, ConsistencyResult
 from src.classifier.objection_model import (
-    CANDIDATE_LABELS,
     OBJECTION_RULES,
     ObjectionClassifier,
     ObjectionResult,
@@ -33,22 +33,15 @@ from src.classifier.objection_model import (
 def _make_mock_pipeline(top_type: str = "leading", top_score: float = 0.85):
     """Return a mock transformers pipeline that returns a fixed result.
 
+    Mimics the fine-tuned text-classification pipeline output format:
+        [{"label": "hearsay", "score": 0.95}]
+
     Args:
-        top_type: Short objection type (e.g. "hearsay"). Resolved to the
-            descriptive NLI label that the real pipeline would return.
+        top_type: Objection type (e.g. "hearsay", "leading", "none").
         top_score: Confidence score for the top label.
     """
-    from src.classifier.objection_model import _LABEL_TO_TYPE
-
-    # Reverse lookup: short type → descriptive label
-    type_to_label = {v: k for k, v in _LABEL_TO_TYPE.items()}
-    top_label = type_to_label[top_type]
-
     mock_pipe = MagicMock()
-    mock_pipe.return_value = {
-        "labels": [top_label] + [lbl for lbl in CANDIDATE_LABELS if lbl != top_label],
-        "scores": [top_score] + [0.01] * (len(CANDIDATE_LABELS) - 1),
-    }
+    mock_pipe.return_value = [{"label": top_type, "score": top_score}]
     return mock_pipe
 
 
@@ -60,20 +53,49 @@ def _make_mock_pipeline(top_type: str = "leading", top_score: float = 0.85):
 class TestObjectionClassifier:
     """Tests for the DeBERTa-based objection classifier."""
 
+    @patch("src.classifier.objection_model.Path.is_dir", return_value=True)
+    @patch("src.classifier.objection_model.Path.__truediv__")
     @patch("src.classifier.objection_model.pipeline")
-    def test_classifier_init(self, mock_pipeline_factory):
-        """ObjectionClassifier initializes with CPU device."""
+    def test_classifier_init_finetuned(
+        self, mock_pipeline_factory, mock_div, mock_isdir
+    ):
+        """ObjectionClassifier initializes with fine-tuned text-classification pipeline."""
+        # Make (model_path / "config.json").exists() return True
+        mock_config_path = MagicMock()
+        mock_config_path.exists.return_value = True
+        mock_div.return_value = mock_config_path
+
         mock_pipeline_factory.return_value = _make_mock_pipeline()
-        _clf = ObjectionClassifier()
+        _clf = ObjectionClassifier(model_name="ml/models/objection-classifier")
+        mock_pipeline_factory.assert_called_once()
+        call_args = mock_pipeline_factory.call_args
+        assert call_args[0][0] == "text-classification"
+        assert call_args[1]["device"] == CLASSIFIER_DEVICE
+        # str(Path(...)) uses OS-specific separators, so normalize for comparison
+        assert Path(call_args[1]["model"]) == Path("ml/models/objection-classifier")
+
+    @patch("src.classifier.objection_model.pipeline")
+    def test_classifier_init_fallback(self, mock_pipeline_factory):
+        """ObjectionClassifier falls back to zero-shot when model dir missing."""
+        mock_pipeline_factory.return_value = _make_mock_pipeline()
+        _clf = ObjectionClassifier(model_name="nonexistent/path")
         mock_pipeline_factory.assert_called_once_with(
             "zero-shot-classification",
-            model=CLASSIFIER_MODEL,
+            model="MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
             device=CLASSIFIER_DEVICE,
         )
 
+    @patch("src.classifier.objection_model.Path.is_dir", return_value=True)
+    @patch("src.classifier.objection_model.Path.__truediv__")
     @patch("src.classifier.objection_model.pipeline")
-    def test_classify_objection_found(self, mock_pipeline_factory):
+    def test_classify_objection_found(
+        self, mock_pipeline_factory, mock_div, mock_isdir
+    ):
         """Returns should_object=True with correct type when confidence > threshold."""
+        mock_config_path = MagicMock()
+        mock_config_path.exists.return_value = True
+        mock_div.return_value = mock_config_path
+
         mock_pipeline_factory.return_value = _make_mock_pipeline(
             top_type="hearsay",
             top_score=0.90,
@@ -86,9 +108,15 @@ class TestObjectionClassifier:
         assert result.confidence == 0.90
         assert result.rule_number == "802"
 
+    @patch("src.classifier.objection_model.Path.is_dir", return_value=True)
+    @patch("src.classifier.objection_model.Path.__truediv__")
     @patch("src.classifier.objection_model.pipeline")
-    def test_classify_no_objection(self, mock_pipeline_factory):
+    def test_classify_no_objection(self, mock_pipeline_factory, mock_div, mock_isdir):
         """Returns should_object=False when confidence < threshold."""
+        mock_config_path = MagicMock()
+        mock_config_path.exists.return_value = True
+        mock_div.return_value = mock_config_path
+
         mock_pipeline_factory.return_value = _make_mock_pipeline(
             top_type="leading",
             top_score=0.3,
@@ -99,29 +127,51 @@ class TestObjectionClassifier:
         assert result.should_object is False
         assert result.confidence == 0.3
 
+    @patch("src.classifier.objection_model.Path.is_dir", return_value=True)
+    @patch("src.classifier.objection_model.Path.__truediv__")
     @patch("src.classifier.objection_model.pipeline")
-    def test_classify_all_types(self, mock_pipeline_factory):
-        """Each of the 6 objection types has a descriptive label and FRE rule."""
+    def test_classify_none_never_objects(
+        self, mock_pipeline_factory, mock_div, mock_isdir
+    ):
+        """'none' predictions never trigger objections regardless of score."""
+        mock_config_path = MagicMock()
+        mock_config_path.exists.return_value = True
+        mock_div.return_value = mock_config_path
+
+        mock_pipeline_factory.return_value = _make_mock_pipeline(
+            top_type="none",
+            top_score=0.99,
+        )
+        clf = ObjectionClassifier(threshold=0.5)
+        result = clf.classify("State your name for the record.")
+
+        assert result.should_object is False
+        assert result.objection_type == "none"
+        assert result.confidence == 0.99
+
+    def test_classify_all_types_have_rules(self):
+        """Each of the 6 objection types has an FRE rule mapping."""
         expected_types = {
             "hearsay",
             "leading",
-            "relevance",
+            "irrelevant",
             "speculation",
             "compound",
             "asked_and_answered",
         }
         assert set(OBJECTION_RULES.keys()) == expected_types
-        assert len(CANDIDATE_LABELS) == 6
-        # Each descriptive label maps back to a short type via _LABEL_TO_TYPE
-        from src.classifier.objection_model import _LABEL_TO_TYPE
 
-        for label in CANDIDATE_LABELS:
-            assert label in _LABEL_TO_TYPE
-            assert _LABEL_TO_TYPE[label] in OBJECTION_RULES
-
+    @patch("src.classifier.objection_model.Path.is_dir", return_value=True)
+    @patch("src.classifier.objection_model.Path.__truediv__")
     @patch("src.classifier.objection_model.pipeline")
-    def test_classifier_timing_logged(self, mock_pipeline_factory, caplog):
+    def test_classifier_timing_logged(
+        self, mock_pipeline_factory, mock_div, mock_isdir, caplog
+    ):
         """Structlog captures elapsed_ms in classifier output."""
+        mock_config_path = MagicMock()
+        mock_config_path.exists.return_value = True
+        mock_div.return_value = mock_config_path
+
         mock_pipeline_factory.return_value = _make_mock_pipeline()
         clf = ObjectionClassifier()
         with patch("src.classifier.objection_model.logger") as mock_logger:
@@ -175,7 +225,7 @@ class TestOpposingCounsel:
         mock_clf = MagicMock()
         mock_clf.classify.return_value = ObjectionResult(
             should_object=False,
-            objection_type="relevance",
+            objection_type="irrelevant",
             confidence=0.2,
             rule_number="401",
         )
