@@ -139,13 +139,13 @@ graph TB
     classDef gpu fill:#ff6b6b,stroke:#c92a2a,color:#fff
     classDef cpu fill:#74c0fc,stroke:#1971c2,color:#fff
     classDef cloud fill:#b2f2bb,stroke:#2b8a3e,color:#000
-    classDef graph fill:#ffd43b,stroke:#e67700,color:#000
+    classDef gnode fill:#ffd43b,stroke:#e67700,color:#000
     classDef guard fill:#d0bfff,stroke:#7048e8,color:#000
 
     class LLM,LoRA gpu
     class DeBERTa,Embedder,Weaviate,ConsCheck,MCP1,MCP2,MCP3,MCP4,MCP5 cpu
     class STT,TTS cloud
-    class setup,start,user_input,retrieve,objcheck,witness,consist,update,mentor,save graph
+    class setup,start,user_input,retrieve,objcheck,witness,consist,update,mentor,save gnode
     class PII,CF guard
 ```
 
