@@ -3,7 +3,7 @@
 > **Voice-first AI training tool for lawyers** — junior attorneys cross-examine an AI witness while opposing counsel interrupts with real-time objections, all powered by a self-hosted 4B model on consumer hardware.
 
 [![CI](https://github.com/SaKinLord/legal-depo-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/SaKinLord/legal-depo-sim/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-148_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-177_passing-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -13,7 +13,7 @@
 
 Most AI portfolio projects call a cloud API. This one runs a complete multi-agent voice system on a **GTX 1650 with 4 GB VRAM** — engineering under real constraints.
 
-The 4B LLM generates witness speech and mentor feedback. The **DeBERTa classifier** runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~5-10 ms. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
+The 4B LLM generates witness speech and mentor feedback. The **fine-tuned DeBERTa classifier** (84% accuracy, 0.83 F1 macro) runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~270-400 ms with per-class confidence thresholds. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
 
 ---
 
@@ -50,10 +50,11 @@ setup → start → user_input → retrieve_context → objection_check
 ## Key Features
 
 - **Multi-agent LangGraph orchestration** — Witness, Opposing Counsel, and Mentor agents coordinated through a 10-node state graph with conditional routing
-- **DeBERTa objection classifier on CPU** (<50 ms) — the LLM never decides objections; DeBERTa classifies, LLM only generates the spoken text afterward
+- **Fine-tuned DeBERTa objection classifier** (GPU fp16, ~270-400 ms) — 7-class text-classification model trained on 539 labeled examples (4 real depositions + 390 synthetic), per-class confidence thresholds to balance precision vs. recall per objection type; the LLM never decides objections
 - **RAG with Weaviate + MiniLM embeddings** — all-MiniLM-L6-v2 (384-dim, CPU), top-2 chunks, 500-token context budget
 - **5 MCP servers** — document-repo, rules-of-evidence, persona-config, scoring-rubric, transcript-store
-- **Voice pipeline** — Deepgram Nova-2 STT + ElevenLabs Turbo v2 TTS + WebSocket duplex with barge-in support
+- **Voice pipeline** — Deepgram Nova-2 STT + ElevenLabs Turbo v2 TTS + WebSocket duplex with transcript-based barge-in, energy gate noise filtering, Deepgram keepalive during silence, and keyword boosting for 13 legal domain terms
+- **3 named voices** — Eric (witness, neutral), Adam (counsel, sharp), George (mentor, calm) via ElevenLabs per-role voice switching
 - **3 witness personas** — hostile CFO, cooperative engineer, evasive executive — each with personality traits, knowledge boundaries, few-shot examples, and 300-token prompt budgets
 - **Embedding-based consistency checker** (~20 ms CPU) — cosine similarity threshold 0.80 catches contradictions across turns
 - **MLOps** — MLflow experiment tracking, DVC data versioning, Evidently AI drift monitoring
@@ -68,11 +69,11 @@ setup → start → user_input → retrieve_context → objection_check
 |-----------|-----------|---------|
 | LLM | Qwen 3.5-4B (Q4_K_M GGUF) via llama.cpp | GPU (GTX 1650, ~2.7 GB VRAM) |
 | Orchestration | LangGraph + FastAPI | CPU |
-| Objection classifier | DeBERTa-v3-base-mnli-fever-anli (zero-shot, 11 types) | GPU fp16 (~350 MB, ~5-10 ms) |
+| Objection classifier | Fine-tuned DeBERTa-v3-base (7-class, 84% acc, 0.83 F1) | GPU fp16 (~350 MB, ~270-400 ms) |
 | Embeddings | all-MiniLM-L6-v2 (384-dim) | CPU |
 | Vector store | Weaviate | CPU |
 | STT | Deepgram Nova-2 (streaming WebSocket) | Cloud API |
-| TTS | ElevenLabs Turbo v2 (3 voice profiles) | Cloud API |
+| TTS | ElevenLabs Turbo v2 (3 named voice profiles) | Cloud API |
 | Tools | 5 MCP servers (Python MCP SDK) | CPU |
 | ML tracking | MLflow (local file store) | CPU |
 | Data versioning | DVC (local remote) | CPU |
@@ -150,6 +151,10 @@ curl -X POST http://localhost:8080/session/{SESSION_ID}/turn \
 ### 7. Run tests
 
 ```bash
+# Unit tests only (no GPU, no external services) — 158 tests
+pytest tests/ -m "not gpu" -v
+
+# All 177 tests (requires GPU + running services)
 pytest tests/ -v
 ```
 
@@ -163,7 +168,7 @@ pytest tests/ -v
 | 8080 | FastAPI gateway | REST + WebSocket |
 | 8090 | Weaviate | Vector store for RAG |
 | 8100 | MCP: document-repo | Case file retrieval |
-| 8101 | MCP: rules-of-evidence | FRE rule lookup |
+| 8101 | MCP: rules-of-evidence | FRE lookup |
 | 8102 | MCP: persona-config | Witness persona management |
 | 8103 | MCP: scoring-rubric | Mentor scoring criteria |
 | 8104 | MCP: transcript-store | In-memory session storage |
@@ -187,8 +192,9 @@ legal-depo-sim/
 │   │   ├── counsel.py          # OpposingCounsel (DeBERTa + LLM two-stage)
 │   │   ├── mentor.py           # DepositionMentor (structured JSON feedback)
 │   │   └── persona_engine.py   # 3 witness personas + prompt builder
-│   ├── classifier/             # CPU-only ML models
-│   │   ├── objection_model.py  # DeBERTa zero-shot classifier
+│   ├── classifier/             # GPU ML models
+│   │   ├── config.py           # Per-class confidence thresholds
+│   │   ├── objection_model.py  # Fine-tuned DeBERTa 7-class classifier
 │   │   └── consistency_checker.py  # MiniLM embedding contradiction detector
 │   ├── llm/                    # LLM client + per-agent presets
 │   │   ├── client.py           # ChatOpenAI → llama.cpp bridge
@@ -205,14 +211,16 @@ legal-depo-sim/
 │   │   ├── scoring_rubric/     # Port 8103 — rubric retrieval
 │   │   └── transcript_store/   # Port 8104 — in-memory transcripts
 │   ├── voice/                  # Voice pipeline
-│   │   ├── stt_client.py       # Deepgram Nova-2 streaming
-│   │   ├── tts_client.py       # ElevenLabs Turbo v2
-│   │   ├── pipeline.py         # Voice session orchestrator
-│   │   └── websocket_handler.py # WS message dispatch
+│   │   ├── stt_client.py       # Deepgram Nova-2 streaming + keepalive
+│   │   ├── tts_client.py       # ElevenLabs Turbo v2 (3 named voices)
+│   │   ├── pipeline.py         # Voice session orchestrator + barge-in
+│   │   └── websocket_handler.py # WS message dispatch + keepalive
 │   └── guardrails/             # Safety layer
 │       ├── pii_scrubber.py     # Regex PII detection + redaction
 │       └── content_filter.py   # Legal advice + harmful content blocking
 ├── ml/                         # MLOps layer
+│   ├── models/
+│   │   └── objection-classifier/  # Fine-tuned DeBERTa weights + tokenizer
 │   ├── tracking.py             # MLflow DepositionTracker
 │   ├── monitoring.py           # Evidently DriftMonitor
 │   ├── training/               # Unsloth QLoRA pipeline
@@ -221,15 +229,22 @@ legal-depo-sim/
 ├── infra/                      # Docker + CI/CD
 │   ├── docker-compose.yml      # API container (LLM runs on host)
 │   └── Dockerfile.api          # FastAPI image
-├── scripts/                    # Utility scripts
+├── scripts/                    # Utility + demo scripts
 │   ├── demo.py                 # Full demo (requires llama-server)
-│   └── demo_no_llm.py          # Mock demo (no GPU needed)
-├── tests/                      # 136 tests across 5 phases
+│   ├── demo_no_llm.py          # Mock demo (no GPU needed)
+│   ├── mic_test.py             # Live mic test client (voice E2E)
+│   └── smoke_test_voice.py     # STT/TTS smoke test (round-trip)
+├── tests/                      # 177 tests (158 unit + 19 integration)
 │   ├── test_phase1.py          # Graph, LLM client, API (20 tests)
 │   ├── test_phase2.py          # RAG, MCP servers (23 tests)
-│   ├── test_phase3.py          # Voice pipeline (26 tests)
-│   ├── test_phase4.py          # Classifier, personas, consistency (30 tests)
-│   └── test_phase5.py          # MLOps, guardrails, mentor (37 tests)
+│   ├── test_phase3.py          # Voice pipeline, barge-in, energy gate (34 tests)
+│   ├── test_phase4.py          # Classifier, personas, consistency (32 tests)
+│   ├── test_phase5.py          # MLOps, guardrails, mentor (37 tests)
+│   ├── test_phase6.py          # CI/CD, project config, code quality (12 tests)
+│   └── integration/            # E2E tests (19, @pytest.mark.gpu)
+│       └── test_integration.py # Classifier, RAG, sessions, WebSocket, latency
+├── mock_scenarios/             # Reproducible test data
+│   └── integration_questions.yaml  # Labeled questions for E2E tests
 └── docs/                       # Documentation
     ├── architecture.md          # Full architecture document
     ├── architecture-diagram.mermaid  # Mermaid system diagram
@@ -265,9 +280,42 @@ Voice is **optional**. The system works fully in text mode via REST endpoints. T
 {"type": "text", "text": "When did you learn about the audit?"}
 {"type": "audio", "data": "<base64-encoded-pcm>"}
 {"type": "control", "action": "barge_in"}
+{"type": "keepalive"}
 ```
 
 The server responds with transcript updates, objections, audio output, and status changes. See [docs/api-reference.md](docs/api-reference.md) for the full WebSocket protocol.
+
+### Voice Features
+
+- **3 named voices** — Eric (witness, neutral), Adam (opposing counsel, sharp), George (mentor, calm) via ElevenLabs per-role voice switching
+- **Transcript-based barge-in** — counsel objections interrupt the witness mid-sentence, but only when Deepgram detects actual speech (not background noise)
+- **Energy gate** — client-side RMS amplitude filter prevents mic static from reaching the server; use `--calibrate` to find your noise floor
+- **Deepgram keepalive** — automatic keepalive messages during silence prevent the STT WebSocket from timing out
+- **Keyword boosting** — 13 legal domain terms (objection, hearsay, deposition, exhibit, etc.) boosted for improved recognition accuracy
+
+---
+
+## Objection Classifier
+
+The objection classifier is a **fine-tuned DeBERTa-v3-base** model, not zero-shot. It was trained on 539 labeled examples:
+
+- **4 real deposition transcripts** parsed into Q&A pairs
+- **390 synthetic examples** generated with balanced class distribution
+- **7 classes**: none, hearsay, leading, compound, speculation, irrelevant, asked_and_answered
+- **Results**: 84% accuracy, 0.83 F1 macro (per-class: hearsay=1.0, leading=0.83, irrelevant=0.50)
+
+Per-class confidence thresholds prevent false positives on weaker classes:
+
+| Class | Threshold | Notes |
+|-------|-----------|-------|
+| hearsay | 0.60 | Strong F1 (1.0), can afford lower threshold |
+| leading | 0.65 | Good F1 (0.83) |
+| compound | 0.72 | |
+| speculation | 0.72 | |
+| asked_and_answered | 0.75 | |
+| irrelevant | 0.80 | Weakest F1 (0.50), needs higher threshold |
+
+The classifier runs on GPU fp16 (~350 MB VRAM, ~270-400 ms inference). The LLM is never asked to classify — it only generates the spoken objection text after the classifier decides.
 
 ---
 
@@ -292,36 +340,26 @@ Configuration: rank=8, alpha=8, dropout=0, 4-bit QLoRA, gradient checkpointing. 
 ## Testing
 
 ```bash
-# All 136 tests
-pytest tests/ -v
+# Unit tests only — no GPU, no external services (158 tests)
+pytest tests/ -m "not gpu" -v
 
-# Unit tests only (no GPU, no external services)
-pytest tests/ -v -k "not gpu"
+# Integration tests only — requires GPU + running services (19 tests)
+pytest tests/integration/ -m gpu -v
+
+# All 177 tests
+pytest tests/ -v
 
 # Specific phase
 pytest tests/test_phase3.py -v
 ```
 
+**177 total tests**: 158 unit tests across 6 phase files + 19 integration tests in `tests/integration/`.
+
+**Unit tests** mock all external services (LLM, Weaviate, Deepgram, ElevenLabs) so they run without a GPU or API keys. Run in CI with `pytest tests/ -m "not gpu"`.
+
+**Integration tests** (`@pytest.mark.gpu`) run against real services — llama-server, Weaviate, and the fine-tuned classifier on GPU. Test scenarios are defined in `mock_scenarios/integration_questions.yaml` and cover classifier accuracy, RAG retrieval, session lifecycle, WebSocket communication, and latency budgets.
+
 **Coverage targets**: 80% on `src/`, 100% on `src/graph/edges.py`.
-
-Tests mock all external services (LLM, Weaviate, Deepgram, ElevenLabs) so they run without a GPU or API keys.
-
----
-
-## Architecture Decision Records
-
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Objection detection | DeBERTa classifier (GPU fp16), not LLM | Classification needs ~5-10 ms and high precision; 4B LLM is unreliable for yes/no decisions |
-| Embeddings | all-MiniLM-L6-v2 (CPU) | 384-dim is sufficient for legal text similarity; runs on CPU to save GPU VRAM |
-| Consistency checking | Embedding cosine similarity | Deterministic, ~20 ms on CPU; LLM can't reliably detect contradictions at 4B |
-| Prompt budget | 300 tokens system prompt | 4B model degrades past 2K input tokens; short prompts leave room for RAG context |
-| RAG strategy | Top-2 chunks, 250 tokens each | 500-token RAG budget balances grounding quality vs. prompt length |
-| Guardrails | Regex + keyword, not NeMo | <1 ms deterministic; no ML model overhead for pattern-matching tasks |
-| Voice protocol | JSON-framed WebSocket | Simpler than raw binary; base64 audio with typed message routing |
-| Storage | Weaviate + in-memory MCP | No SQL database needed; vector store for RAG, in-memory for session transcripts |
-| Deployment | Local only | Single GPU constraint means one concurrent session; cloud deployment adds complexity without benefit |
-| LLM serving | llama.cpp (not vLLM) | Lower overhead, better GGUF support, runs efficiently on consumer GPUs |
 
 ---
 
@@ -333,7 +371,37 @@ python scripts/demo.py
 
 # Mock demo — no GPU or model needed, shows the full pipeline with mocked LLM
 python scripts/demo_no_llm.py
+
+# Voice smoke test — validates Deepgram STT + ElevenLabs TTS round-trip
+python -m scripts.smoke_test_voice
+
+# Live mic test — full voice E2E with mic capture + speaker playback
+python scripts/mic_test.py                              # mic + speakers
+python scripts/mic_test.py --text                       # keyboard input
+python scripts/mic_test.py --persona evasive_executive  # choose witness
+python scripts/mic_test.py --calibrate                  # find noise floor
+python scripts/mic_test.py --energy-threshold 350       # custom gate
+python scripts/mic_test.py --list-devices               # show mic options
 ```
+
+---
+
+## Architecture Decision Records
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Objection detection | Fine-tuned DeBERTa (GPU fp16) with per-class thresholds, not LLM | Classification needs high precision; 4B LLM is unreliable for classification decisions |
+| Classifier training | 539 examples (4 real + 390 synthetic), 7-class text-classification | Zero-shot was too noisy; fine-tuning on domain data gave 84% acc / 0.83 F1 |
+| Barge-in trigger | Transcript-based (Deepgram output), not raw audio | Background noise and mic static caused false barge-in; real speech generates transcripts, noise doesn't |
+| Embeddings | all-MiniLM-L6-v2 (CPU) | 384-dim is sufficient for legal text similarity; runs on CPU to save GPU VRAM |
+| Consistency checking | Embedding cosine similarity | Deterministic, ~20 ms on CPU; LLM can't reliably detect contradictions at 4B |
+| Prompt budget | 300 tokens system prompt | 4B model degrades past 2K input tokens; short prompts leave room for RAG context |
+| RAG strategy | Top-2 chunks, 250 tokens each | 500-token RAG budget balances grounding quality vs. prompt length |
+| Guardrails | Regex + keyword, not NeMo | <1 ms deterministic; no ML model overhead for pattern-matching tasks |
+| Voice protocol | JSON-framed WebSocket | Simpler than raw binary; base64 audio with typed message routing |
+| Storage | Weaviate + in-memory MCP | No SQL database needed; vector store for RAG, in-memory for session transcripts |
+| Deployment | Local only | Single GPU constraint means one concurrent session; cloud deployment adds complexity without benefit |
+| LLM serving | llama.cpp (not vLLM) | Lower overhead, better GGUF support, runs efficiently on consumer GPUs |
 
 ---
 

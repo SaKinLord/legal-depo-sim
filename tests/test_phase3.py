@@ -170,7 +170,7 @@ class TestSTTClient:
     @pytest.mark.asyncio
     async def test_stt_send_keep_alive(self):
         """send_keep_alive() calls the SDK's keepalive on the live connection."""
-        with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
+        with patch("src.voice.stt_client.DeepgramClient"):
             from src.voice.stt_client import DeepgramSTTClient
 
             config = VoiceConfig(deepgram_api_key="test-key")

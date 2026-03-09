@@ -143,7 +143,6 @@ class VoicePipeline:
             async for event in session.stt_client.read_events():
                 text = event.get("text", "")
                 is_final = event.get("is_final", False)
-                speech_final = event.get("speech_final", False)
                 utterance_end = event.get("utterance_end", False)
 
                 if text and is_final:
