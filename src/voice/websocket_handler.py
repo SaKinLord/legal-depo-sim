@@ -6,9 +6,10 @@ per the project convention (JSON framing, not raw binary).
 
 Protocol:
     Client → Server:
-        {"type": "audio",   "data": "<base64>"}        — voice input
-        {"type": "text",    "text": "..."}              — text fallback
-        {"type": "control", "action": "start"|"end"|"barge_in"}
+        {"type": "audio",     "data": "<base64>"}      — voice input
+        {"type": "text",      "text": "..."}            — text fallback
+        {"type": "control",   "action": "start"|"end"|"barge_in"}
+        {"type": "keepalive"}                           — STT keepalive
 
     Server → Client:
         {"type": "audio",      "data": "<base64>"}     — voice output
@@ -125,6 +126,8 @@ async def _dispatch_message(
         await _handle_text(message, pipeline)
     elif msg_type == "control":
         await _handle_control(message, pipeline)
+    elif msg_type == "keepalive":
+        await pipeline.handle_keepalive()
     else:
         logger.warning(
             "websocket_unknown_message_type",

@@ -21,6 +21,7 @@ from src.classifier.config import (
     CLASSIFIER_FALLBACK_MODEL,
     CLASSIFIER_MODEL,
     OBJECTION_THRESHOLD,
+    OBJECTION_THRESHOLDS,
 )
 
 logger = structlog.get_logger()
@@ -166,7 +167,9 @@ class ObjectionClassifier:
         if objection_type == "none":
             should_object = False
         else:
-            should_object = top_score >= self._threshold
+            # Per-class threshold (weaker classes need higher confidence)
+            class_threshold = OBJECTION_THRESHOLDS.get(objection_type, self._threshold)
+            should_object = top_score >= class_threshold
 
         logger.info(
             "objection_classified",

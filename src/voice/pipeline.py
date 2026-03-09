@@ -7,6 +7,7 @@ graceful text-only fallback.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 
 import structlog
@@ -50,6 +51,7 @@ class VoicePipeline:
         self.voice_config = voice_config
         self._voice_session: VoiceSession | None = None
         self._websocket: WebSocket | None = None
+        self._stt_task: asyncio.Task | None = None
         self.is_witness_speaking: bool = False
         self.is_listening: bool = False
         self.current_turn: int = 0
@@ -80,6 +82,9 @@ class VoicePipeline:
     ) -> None:
         """Initialize STT/TTS and bind to a deposition session.
 
+        Opens the Deepgram streaming WebSocket (if voice mode) so that
+        audio can be forwarded immediately after this method returns.
+
         Args:
             websocket: Active WebSocket connection.
             session_id: Existing deposition session ID.
@@ -93,6 +98,11 @@ class VoicePipeline:
         self.is_listening = True
         self.current_turn = 0
 
+        # Open the Deepgram streaming WebSocket before accepting audio
+        if self._voice_session.is_voice_mode and self._voice_session.stt_client:
+            await self._voice_session.stt_client.connect_stream()
+            self._stt_task = asyncio.create_task(self._run_stt_stream())
+
         logger.info(
             "voice_pipeline_started",
             session_id=session_id,
@@ -104,7 +114,9 @@ class VoicePipeline:
     async def handle_audio_in(self, audio_chunk: bytes) -> None:
         """Feed raw audio to the STT stream.
 
-        If the witness is currently speaking, triggers barge-in.
+        Does NOT trigger barge-in on raw audio — background noise and
+        mic static would cause false interruptions. Barge-in is handled
+        in _run_stt_stream() when Deepgram produces an actual transcript.
 
         Args:
             audio_chunk: Raw PCM audio bytes from the client.
@@ -112,12 +124,47 @@ class VoicePipeline:
         if self._voice_session is None or not self._voice_session.is_voice_mode:
             return
 
-        if self.is_witness_speaking:
-            await self.handle_barge_in()
-
         stt = self._voice_session.stt_client
         if stt is not None:
             await stt.send_audio(audio_chunk)
+
+    async def _run_stt_stream(self) -> None:
+        """Background task: consume STT events and trigger turns.
+
+        Reads transcript events from the Deepgram stream. Final
+        transcripts are accumulated in the VoiceSession audio buffer
+        and flushed to on_transcript_final() when the speaker pauses.
+        """
+        session = self._voice_session
+        if session is None or session.stt_client is None:
+            return
+
+        try:
+            async for event in session.stt_client.read_events():
+                text = event.get("text", "")
+                is_final = event.get("is_final", False)
+                speech_final = event.get("speech_final", False)
+                utterance_end = event.get("utterance_end", False)
+
+                if text and is_final:
+                    # Transcript-based barge-in: real speech detected
+                    # while witness is still talking → cancel TTS
+                    if self.is_witness_speaking:
+                        await self.handle_barge_in()
+                    session.append_buffer(text)
+
+                # Only flush on utterance_end (genuine silence), NOT
+                # speech_final — Deepgram fires speech_final on mid-
+                # sentence punctuation (e.g. "Isn't it true? That you…")
+                # which fragments the question before it reaches the
+                # classifier.
+                if utterance_end and session.audio_buffer:
+                    final_text = session.reset_buffer()
+                    await self.on_transcript_final(final_text)
+        except asyncio.CancelledError:
+            logger.info("stt_stream_task_cancelled")
+        except Exception as exc:
+            logger.error("stt_stream_task_error", error=str(exc))
 
     async def on_transcript_final(self, text: str) -> None:
         """Handle a final transcript from STT or text input.
@@ -194,6 +241,20 @@ class VoicePipeline:
         self.is_listening = True
         await self._send_status("listening")
 
+    async def handle_keepalive(self) -> None:
+        """Forward a keepalive to the Deepgram STT connection.
+
+        Called when the client's energy gate is filtering silence but
+        the STT WebSocket needs to stay alive. Prevents Deepgram from
+        timing out with "did not receive audio data".
+        """
+        if self._voice_session is None or not self._voice_session.is_voice_mode:
+            return
+
+        stt = self._voice_session.stt_client
+        if stt is not None:
+            await stt.send_keep_alive()
+
     async def handle_barge_in(self) -> None:
         """Handle user speaking while witness is still talking.
 
@@ -228,6 +289,15 @@ class VoicePipeline:
             "voice_pipeline_ending",
             session_id=session.session_id,
         )
+
+        # Cancel the STT background consumer task
+        if self._stt_task is not None and not self._stt_task.done():
+            self._stt_task.cancel()
+            try:
+                await self._stt_task
+            except asyncio.CancelledError:
+                pass
+        self._stt_task = None
 
         # Stop STT stream
         if session.stt_client:

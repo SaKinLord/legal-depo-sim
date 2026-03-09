@@ -7,6 +7,7 @@ All audio streams use WebSockets per voice-rules.md.
 from __future__ import annotations
 
 import asyncio
+import threading
 from collections.abc import AsyncGenerator
 from typing import Any, Callable
 
@@ -38,6 +39,9 @@ class DeepgramSTTClient:
         self.config = config
         self._client = DeepgramClient(api_key=config.deepgram_api_key)
         self._live_connection: Any = None
+        self._connection_cm: Any = None
+        self._listen_thread: threading.Thread | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._transcript_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self._on_transcript: Callable[[str, bool], None] | None = None
         self._on_utterance_end: Callable[[], None] | None = None
@@ -80,48 +84,65 @@ class DeepgramSTTClient:
             logger.error("stt_transcription_error", error=str(exc))
             return ""
 
-    async def start_stream(self) -> AsyncGenerator[dict[str, Any], None]:
-        """Start a streaming transcription session.
+    async def connect_stream(self) -> None:
+        """Open the Deepgram WebSocket for streaming transcription.
 
-        Yields:
-            Dicts with keys: text (str), is_final (bool), speech_final (bool).
+        Must be called before send_audio(). After this returns the
+        connection is ready to receive audio chunks.
 
-        Usage::
-
-            async for event in client.start_stream():
-                if event["is_final"]:
-                    process(event["text"])
+        The SDK's ``connect()`` returns a synchronous context manager
+        that opens a WebSocket.  ``start_listening()`` blocks forever
+        reading messages, so it runs in a daemon thread.  Event
+        handlers bridge back to the asyncio event loop via
+        ``call_soon_threadsafe``.
         """
+        self._loop = asyncio.get_running_loop()
         threshold = str(self.config.silence_threshold_ms)
 
-        connection_iter = self._client.listen.v1.connect(
-            model=self.config.stt_model,
-            language=self.config.stt_language,
-            sample_rate=str(self.config.stt_sample_rate),
-            encoding="linear16",
-            channels="1",
-            smart_format="true",
-            punctuate="true",
-            interim_results="true",
-            endpointing=threshold,
-            utterance_end_ms=threshold,
-            vad_events="true",
-        )
+        connect_kwargs: dict[str, Any] = {
+            "model": self.config.stt_model,
+            "language": self.config.stt_language,
+            "sample_rate": str(self.config.stt_sample_rate),
+            "encoding": "linear16",
+            "channels": "1",
+            "smart_format": "true",
+            "punctuate": "true",
+            "interim_results": "true",
+            "endpointing": threshold,
+            "utterance_end_ms": threshold,
+            "vad_events": "true",
+        }
+        if self.config.stt_keywords:
+            connect_kwargs["keywords"] = list(self.config.stt_keywords)
 
-        # The connect() iterator yields a V1SocketClient
-        self._live_connection = next(connection_iter)
-        connection = self._live_connection
+        self._connection_cm = self._client.listen.v1.connect(**connect_kwargs)
+
+        # __enter__ performs the sync WebSocket handshake (blocking I/O)
+        self._live_connection = await asyncio.to_thread(self._connection_cm.__enter__)
 
         # Clear the queue for a fresh session
         while not self._transcript_queue.empty():
             self._transcript_queue.get_nowait()
 
-        connection.on(EventType.MESSAGE, self._handle_message)
-        connection.on(EventType.ERROR, self._handle_error)
+        self._live_connection.on(EventType.MESSAGE, self._handle_message)
+        self._live_connection.on(EventType.ERROR, self._handle_error)
 
-        connection.start_listening()
-        logger.info("stt_stream_started", model=self.config.stt_model)
+        # start_listening() blocks forever reading messages — run in thread
+        self._listen_thread = threading.Thread(
+            target=self._live_connection.start_listening,
+            daemon=True,
+            name="deepgram-stt-listener",
+        )
+        self._listen_thread.start()
+        logger.info("stt_stream_connected", model=self.config.stt_model)
 
+    async def read_events(self) -> AsyncGenerator[dict[str, Any], None]:
+        """Yield transcript events from the connected stream.
+
+        Must be called after connect_stream(). Yields dicts with keys:
+        text (str), is_final (bool), speech_final (bool),
+        utterance_end (bool).
+        """
         try:
             while True:
                 try:
@@ -142,6 +163,24 @@ class DeepgramSTTClient:
         finally:
             await self._close_connection()
 
+    async def start_stream(self) -> AsyncGenerator[dict[str, Any], None]:
+        """Start a streaming transcription session.
+
+        Convenience wrapper that connects and reads events.
+
+        Yields:
+            Dicts with keys: text (str), is_final (bool), speech_final (bool).
+
+        Usage::
+
+            async for event in client.start_stream():
+                if event["is_final"]:
+                    process(event["text"])
+        """
+        await self.connect_stream()
+        async for event in self.read_events():
+            yield event
+
     async def send_audio(self, audio_chunk: bytes) -> None:
         """Send an audio chunk to the active streaming session.
 
@@ -155,6 +194,20 @@ class DeepgramSTTClient:
             self._live_connection.send_media(audio_chunk)
         except Exception as exc:
             logger.error("stt_send_audio_error", error=str(exc))
+
+    async def send_keep_alive(self) -> None:
+        """Send a keepalive to the Deepgram WebSocket.
+
+        Prevents the streaming connection from timing out when the
+        client-side energy gate is filtering silence. The SDK's
+        ``send_keep_alive()`` is synchronous — offloaded to a thread.
+        """
+        if self._live_connection is None:
+            return
+        try:
+            await asyncio.to_thread(self._live_connection.send_keep_alive)
+        except Exception as exc:
+            logger.warning("stt_keepalive_error", error=str(exc))
 
     async def stop_stream(self) -> None:
         """Cleanly close the streaming session."""
@@ -190,6 +243,15 @@ class DeepgramSTTClient:
         elif isinstance(message, ListenV1UtteranceEnd):
             self._handle_utterance_end_event()
 
+    def _enqueue(self, event: dict[str, Any]) -> None:
+        """Thread-safe put onto the asyncio transcript queue.
+
+        Called from the listener thread — must use
+        ``call_soon_threadsafe`` to interact with the asyncio queue.
+        """
+        if self._loop is not None and self._loop.is_running():
+            self._loop.call_soon_threadsafe(self._transcript_queue.put_nowait, event)
+
     def _handle_transcript(self, result: ListenV1Results) -> None:
         """Handle incoming transcript from Deepgram WebSocket."""
         try:
@@ -198,7 +260,7 @@ class DeepgramSTTClient:
             speech_final = getattr(result, "speech_final", False)
 
             if transcript:
-                self._transcript_queue.put_nowait(
+                self._enqueue(
                     {
                         "text": transcript,
                         "is_final": is_final,
@@ -210,7 +272,7 @@ class DeepgramSTTClient:
 
     def _handle_utterance_end_event(self) -> None:
         """Handle utterance end event (silence detected)."""
-        self._transcript_queue.put_nowait(
+        self._enqueue(
             {
                 "text": "",
                 "is_final": True,
@@ -224,7 +286,12 @@ class DeepgramSTTClient:
         logger.error("stt_stream_error", error=str(error))
 
     async def _close_connection(self) -> None:
-        """Close the live WebSocket connection."""
+        """Close the live WebSocket connection.
+
+        Sends a CloseStream message, exits the SDK context manager
+        (which closes the underlying sync WebSocket), and joins the
+        listener thread.
+        """
         if self._live_connection is not None:
             try:
                 self._live_connection.send_close_stream()
@@ -232,6 +299,20 @@ class DeepgramSTTClient:
                 logger.warning("stt_close_error", error=str(exc))
             finally:
                 self._live_connection = None
+
+        if self._connection_cm is not None:
+            try:
+                await asyncio.to_thread(self._connection_cm.__exit__, None, None, None)
+            except Exception as exc:
+                logger.warning("stt_cm_close_error", error=str(exc))
+            finally:
+                self._connection_cm = None
+
+        if self._listen_thread is not None:
+            self._listen_thread.join(timeout=3.0)
+            self._listen_thread = None
+
+        self._loop = None
 
 
 def _is_auth_error(exc: Exception) -> bool:

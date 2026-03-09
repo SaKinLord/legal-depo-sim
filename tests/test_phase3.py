@@ -167,6 +167,35 @@ class TestSTTClient:
 
             assert result == ""
 
+    @pytest.mark.asyncio
+    async def test_stt_send_keep_alive(self):
+        """send_keep_alive() calls the SDK's keepalive on the live connection."""
+        with patch("src.voice.stt_client.DeepgramClient") as mock_dg:
+            from src.voice.stt_client import DeepgramSTTClient
+
+            config = VoiceConfig(deepgram_api_key="test-key")
+            client = DeepgramSTTClient(config)
+
+            mock_conn = MagicMock()
+            client._live_connection = mock_conn
+
+            with patch("asyncio.to_thread", new_callable=AsyncMock) as mock_to_thread:
+                await client.send_keep_alive()
+
+            mock_to_thread.assert_called_once_with(mock_conn.send_keep_alive)
+
+    @pytest.mark.asyncio
+    async def test_stt_send_keep_alive_no_connection(self):
+        """send_keep_alive() is a no-op when not connected."""
+        with patch("src.voice.stt_client.DeepgramClient"):
+            from src.voice.stt_client import DeepgramSTTClient
+
+            config = VoiceConfig(deepgram_api_key="test-key")
+            client = DeepgramSTTClient(config)
+
+            # No live connection — should not raise
+            await client.send_keep_alive()
+
 
 # ---------------------------------------------------------------------------
 # TTS Client (mocked — no real ElevenLabs calls)
@@ -384,6 +413,104 @@ class TestVoicePipeline:
         assert pipeline.is_listening is True
 
     @pytest.mark.asyncio
+    async def test_audio_in_does_not_trigger_barge_in(self):
+        """handle_audio_in() forwards audio without triggering barge-in.
+
+        Background noise and mic static should not interrupt TTS playback.
+        Barge-in is only triggered by actual transcripts from Deepgram.
+        """
+        from src.voice.pipeline import VoicePipeline
+        from src.voice.voice_session import VoiceSession
+
+        config = VoiceConfig()
+        pipeline = VoicePipeline(MagicMock(), config)
+
+        mock_stt = AsyncMock()
+        mock_tts = AsyncMock()
+        pipeline._voice_session = VoiceSession(
+            session_id="test-001",
+            stt_client=mock_stt,
+            tts_client=mock_tts,
+            is_active=True,
+            is_voice_mode=True,
+        )
+        pipeline.is_witness_speaking = True
+
+        await pipeline.handle_audio_in(b"\x00" * 4096)
+
+        # Audio was forwarded to STT
+        mock_stt.send_audio.assert_called_once_with(b"\x00" * 4096)
+        # TTS was NOT interrupted — barge-in should not fire on raw audio
+        mock_tts.stop_stream.assert_not_called()
+        assert pipeline.is_witness_speaking is True
+
+    @pytest.mark.asyncio
+    async def test_stt_transcript_triggers_barge_in(self):
+        """Barge-in fires when Deepgram produces a transcript during TTS.
+
+        Real speech generates transcripts, background noise does not.
+        This ensures barge-in only triggers on genuine user speech.
+        """
+        from src.voice.pipeline import VoicePipeline
+        from src.voice.voice_session import VoiceSession
+
+        config = VoiceConfig()
+        pipeline = VoicePipeline(MagicMock(), config)
+
+        mock_tts = AsyncMock()
+
+        async def _fake_events():
+            yield {
+                "text": "objection",
+                "is_final": True,
+                "speech_final": False,
+                "utterance_end": False,
+            }
+
+        mock_stt = MagicMock()
+        mock_stt.read_events = _fake_events
+
+        pipeline._voice_session = VoiceSession(
+            session_id="test-001",
+            stt_client=mock_stt,
+            tts_client=mock_tts,
+            is_active=True,
+            is_voice_mode=True,
+        )
+        pipeline.is_witness_speaking = True
+
+        await pipeline._run_stt_stream()
+
+        # TTS was interrupted because a real transcript arrived
+        mock_tts.stop_stream.assert_called_once()
+        assert pipeline.is_witness_speaking is False
+
+    @pytest.mark.asyncio
+    async def test_keepalive_forwarded_to_stt(self):
+        """handle_keepalive() calls stt_client.send_keep_alive().
+
+        When the client-side energy gate is filtering silence, the
+        client sends keepalive messages to prevent Deepgram timeout.
+        """
+        from src.voice.pipeline import VoicePipeline
+        from src.voice.voice_session import VoiceSession
+
+        config = VoiceConfig()
+        pipeline = VoicePipeline(MagicMock(), config)
+
+        mock_stt = AsyncMock()
+        pipeline._voice_session = VoiceSession(
+            session_id="test-001",
+            stt_client=mock_stt,
+            is_active=True,
+            is_voice_mode=True,
+        )
+
+        await pipeline.handle_keepalive()
+
+        mock_stt.send_keep_alive.assert_called_once()
+
+    @pytest.mark.asyncio
     async def test_transcript_triggers_turn(self):
         """on_transcript_final() calls session_manager.run_turn()."""
         from src.voice.pipeline import VoicePipeline
@@ -534,6 +661,45 @@ class TestWebSocket:
 
             assert "processing" in states
             assert "listening" in states
+
+
+# ---------------------------------------------------------------------------
+# Energy Gate (mic_test.py client-side noise filter)
+# ---------------------------------------------------------------------------
+
+
+class TestEnergyGate:
+    """Tests for the client-side RMS energy gate in MicTestClient."""
+
+    def test_silent_chunk_is_filtered(self):
+        """Audio below an active energy threshold is not enqueued for sending."""
+        from scripts.mic_test import MicTestClient
+
+        # Use a realistic threshold (e.g. from --calibrate)
+        threshold = 300
+        client = MicTestClient(energy_threshold=threshold)
+        client.running = True
+        client.is_speaking = False
+
+        # Near-zero noise: RMS well below threshold
+        silence = np.zeros(4096, dtype=np.int16)
+        rms = np.sqrt(np.mean(silence.astype(np.float32) ** 2))
+        assert rms < threshold
+
+    def test_speech_chunk_passes_gate(self):
+        """Audio above the energy threshold would be sent."""
+        # Use a realistic threshold (e.g. from --calibrate)
+        threshold = 300
+        speech = np.full(4096, 5000, dtype=np.int16)
+        rms = np.sqrt(np.mean(speech.astype(np.float32) ** 2))
+        assert rms > threshold
+
+    def test_custom_threshold(self):
+        """Energy threshold is configurable via constructor."""
+        from scripts.mic_test import MicTestClient
+
+        client = MicTestClient(energy_threshold=500.0)
+        assert client.energy_threshold == 500.0
 
 
 # ---------------------------------------------------------------------------

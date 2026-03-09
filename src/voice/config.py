@@ -50,6 +50,21 @@ class VoiceConfig:
     tts_mentor_voice_id: str = "JBFqnCBsd6RMkjVDRZzb"
     tts_output_format: str = "mp3_44100_128"
     silence_threshold_ms: int = 1500
+    stt_keywords: tuple[str, ...] = (
+        "Meridian",
+        "Meridian Industries",
+        "colleague",
+        "board",
+        "deposition",
+        "objection",
+        "hearsay",
+        "plaintiff",
+        "defendant",
+        "exhibit",
+        "testimony",
+        "counsel",
+        "stipulate",
+    )
 
     @property
     def stt_enabled(self) -> bool:
@@ -139,6 +154,12 @@ def load_voice_config() -> VoiceConfig:
         tts_mentor_voice_id=os.environ.get("TTS_VOICE_MENTOR", "JBFqnCBsd6RMkjVDRZzb"),
         tts_output_format=os.environ.get("TTS_OUTPUT_FORMAT", "mp3_44100_128"),
         silence_threshold_ms=int(os.environ.get("SILENCE_THRESHOLD_MS", "1500")),
+        stt_keywords=tuple(
+            kw.strip()
+            for kw in os.environ.get("STT_KEYWORDS", "").split(",")
+            if kw.strip()
+        )
+        or VoiceConfig.stt_keywords,
     )
 
     if config.voice_enabled:
