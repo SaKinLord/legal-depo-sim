@@ -21,9 +21,135 @@ The 4B LLM generates witness speech and mentor feedback. The **fine-tuned DeBERT
 
 Three AI agents — **Witness**, **Opposing Counsel**, and **Mentor** — are orchestrated by a LangGraph state graph with 10 nodes. The user asks questions via REST or WebSocket; the graph retrieves documents, checks for objections, generates witness responses, tracks consistency, and delivers structured feedback.
 
-![Architecture Diagram](docs/architecture-diagram.mermaid)
+```mermaid
+graph TB
+    %% ── User Layer ──────────────────────────────────────
+    User["👤 User<br/>(voice or text)"]
 
-See [docs/architecture-diagram.mermaid](docs/architecture-diagram.mermaid) for the full Mermaid diagram (renders natively on GitHub).
+    subgraph API["FastAPI Gateway :8080"]
+        REST["REST Endpoints<br/>/session/start · /turn · /end · /status"]
+        WS["WebSocket<br/>/session/{id}/voice"]
+    end
+
+    User -->|"HTTP / WS"| API
+
+    %% ── Voice Pipeline (Cloud APIs) ─────────────────────
+    subgraph Voice["Voice Pipeline ☁️"]
+        direction LR
+        STT["Deepgram Nova-2<br/>STT (streaming)"]
+        TTS["ElevenLabs Turbo v2<br/>TTS (3 named voices)"]
+    end
+
+    WS -->|"base64 audio"| STT
+    TTS -->|"base64 audio"| WS
+
+    %% ── Guardrails ──────────────────────────────────────
+    subgraph Guards["Guardrails (CPU, &lt;1ms)"]
+        direction LR
+        PII["PII Scrubber<br/>(regex)"]
+        CF["Content Filter<br/>(keyword)"]
+    end
+
+    %% ── LangGraph State Machine ─────────────────────────
+    subgraph Graph["LangGraph Engine"]
+        direction TB
+        setup["setup_session"]
+        start["start_deposition"]
+        user_input["user_input<br/>(process_user_speech)"]
+        retrieve["retrieve_context"]
+        objcheck["objection_check"]
+        witness["witness_respond"]
+        consist["consistency_check"]
+        update["update_transcript"]
+        mentor["run_mentor"]
+        save["save_session"]
+
+        setup --> start --> user_input
+        user_input --> retrieve --> objcheck
+
+        objcheck -->|"sustained"| update
+        objcheck -->|"overruled / none"| witness
+        witness --> consist --> update
+
+        update -->|"continue"| user_input
+        update -->|"complete"| mentor
+        mentor --> save
+    end
+
+    REST --> Graph
+    STT -->|"transcript text"| Graph
+    Graph -->|"response text"| TTS
+
+    %% ── Guardrails wiring ───────────────────────────────
+    Guards -.->|"scrub input"| user_input
+    Guards -.->|"filter output"| witness
+
+    %% ── DeBERTa Classifier (GPU fp16) ───────────────────
+    DeBERTa["Fine-tuned DeBERTa-v3<br/>Objection Classifier<br/>(GPU fp16, ~350MB, 7 classes)"]
+    objcheck -->|"classify question"| DeBERTa
+    DeBERTa -->|"objection type + confidence"| objcheck
+
+    %% ── RAG Pipeline (CPU) ──────────────────────────────
+    subgraph RAG["RAG Pipeline (CPU)"]
+        direction LR
+        Embedder["all-MiniLM-L6-v2<br/>(384-dim embeddings)"]
+        Weaviate["Weaviate :8090<br/>(vector store)"]
+    end
+
+    retrieve -->|"embed query"| Embedder
+    Embedder -->|"search top-2"| Weaviate
+    Weaviate -->|"doc chunks"| retrieve
+
+    %% ── Consistency Checker (CPU) ────────────────────────
+    ConsCheck["Consistency Checker<br/>MiniLM embeddings<br/>(CPU, ~20ms)"]
+    consist -->|"compare statements"| ConsCheck
+
+    %% ── LLM Server (GPU) ────────────────────────────────
+    LLM["Qwen 3.5-4B<br/>llama-server :8000<br/>(Q4_K_M GGUF, ~2.7GB VRAM)<br/>GTX 1650"]
+
+    witness -->|"generate response<br/>temp=0.7, max=200"| LLM
+    objcheck -->|"generate objection speech<br/>temp=0.2, max=60"| LLM
+    mentor -->|"generate feedback<br/>temp=0.3, max=512"| LLM
+
+    %% ── MCP Servers ─────────────────────────────────────
+    subgraph MCP["MCP Server Layer (CPU)"]
+        direction TB
+        MCP1["document-repo :8100<br/>search_documents · get_exhibit"]
+        MCP2["rules-of-evidence :8101<br/>lookup_rule · classify_objection"]
+        MCP3["persona-config :8102<br/>load_persona · get_knowledge_boundary"]
+        MCP4["scoring-rubric :8103<br/>get_rubric · compute_score"]
+        MCP5["transcript-store :8104<br/>save_transcript · get_history"]
+    end
+
+    Graph -.->|"tool calls"| MCP
+
+    %% ── MLOps Layer ─────────────────────────────────────
+    subgraph MLOps["MLOps Layer"]
+        direction LR
+        MLflow["MLflow<br/>(local file store)"]
+        DVC["DVC<br/>(local remote)"]
+        Evidently["Evidently AI<br/>(drift monitoring)"]
+        LoRA["Unsloth QLoRA<br/>(rank=8, 4-bit)"]
+    end
+
+    save -.->|"log metrics"| MLflow
+    LoRA -.->|"adapter"| LLM
+
+    %% ── Styling ─────────────────────────────────────────
+    classDef gpu fill:#ff6b6b,stroke:#c92a2a,color:#fff
+    classDef cpu fill:#74c0fc,stroke:#1971c2,color:#fff
+    classDef cloud fill:#b2f2bb,stroke:#2b8a3e,color:#000
+    classDef graph fill:#ffd43b,stroke:#e67700,color:#000
+    classDef guard fill:#d0bfff,stroke:#7048e8,color:#000
+
+    class LLM,LoRA gpu
+    class DeBERTa,Embedder,Weaviate,ConsCheck,MCP1,MCP2,MCP3,MCP4,MCP5 cpu
+    class STT,TTS cloud
+    class setup,start,user_input,retrieve,objcheck,witness,consist,update,mentor,save graph
+    class PII,CF guard
+```
+
+See [docs/architecture-diagram.mermaid](docs/architecture-diagram.mermaid) for the source file.
 
 ### Graph Flow
 

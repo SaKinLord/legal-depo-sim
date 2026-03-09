@@ -669,10 +669,16 @@ class TestWebSocket:
 
 
 class TestEnergyGate:
-    """Tests for the client-side RMS energy gate in MicTestClient."""
+    """Tests for the client-side RMS energy gate in MicTestClient.
+
+    Requires sounddevice and miniaudio (optional audio dependencies).
+    Skipped in CI where those packages are not installed.
+    """
 
     def test_silent_chunk_is_filtered(self):
         """Audio below an active energy threshold is not enqueued for sending."""
+        pytest.importorskip("sounddevice")
+        pytest.importorskip("miniaudio")
         from scripts.mic_test import MicTestClient
 
         # Use a realistic threshold (e.g. from --calibrate)
@@ -688,7 +694,7 @@ class TestEnergyGate:
 
     def test_speech_chunk_passes_gate(self):
         """Audio above the energy threshold would be sent."""
-        # Use a realistic threshold (e.g. from --calibrate)
+        # Pure numpy — no mic_test import needed
         threshold = 300
         speech = np.full(4096, 5000, dtype=np.int16)
         rms = np.sqrt(np.mean(speech.astype(np.float32) ** 2))
@@ -696,6 +702,8 @@ class TestEnergyGate:
 
     def test_custom_threshold(self):
         """Energy threshold is configurable via constructor."""
+        pytest.importorskip("sounddevice")
+        pytest.importorskip("miniaudio")
         from scripts.mic_test import MicTestClient
 
         client = MicTestClient(energy_threshold=500.0)
