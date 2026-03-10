@@ -474,6 +474,9 @@ class TestLoRATrainer:
     @patch.dict("sys.modules", {"unsloth": MagicMock()})
     def test_export_gguf_path(self):
         """export_gguf merges adapter and saves to output path."""
+        peft = pytest.importorskip("peft")
+        transformers = pytest.importorskip("transformers")
+
         from ml.training.config import LoRAConfig
         from ml.training.trainer import LoRATrainer
 
@@ -486,10 +489,6 @@ class TestLoRATrainer:
             mock_merged
         )
         mock_tok = MagicMock()
-
-        # Patch the modules that export_gguf imports from at call time
-        import peft
-        import transformers
 
         with (
             patch.object(transformers, "AutoModelForCausalLM", mock_base),
