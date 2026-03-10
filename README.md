@@ -13,7 +13,7 @@
 
 Most AI portfolio projects call a cloud API. This one runs a complete multi-agent voice system on a **GTX 1650 with 4 GB VRAM** — engineering under real constraints.
 
-The 4B LLM generates witness speech and mentor feedback. The **fine-tuned DeBERTa classifier** (84% accuracy, 0.83 F1 macro) runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~270-400 ms with per-class confidence thresholds. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
+The 4B LLM generates witness speech and mentor feedback, enhanced by a **LoRA-adapted witness** with 3 distinct personas (hostile CFO, cooperative engineer, evasive executive) trained on 4,491 examples. The **fine-tuned DeBERTa classifier** (84% accuracy, 0.83 F1 macro) runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~270-400 ms with per-class confidence thresholds. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
 
 ---
 
@@ -129,7 +129,7 @@ graph TB
         MLflow["MLflow<br/>(local file store)"]
         DVC["DVC<br/>(local remote)"]
         Evidently["Evidently AI<br/>(drift monitoring)"]
-        LoRA["Unsloth QLoRA<br/>(rank=8, 4-bit)"]
+        LoRA["PEFT LoRA Adapter<br/>(rank=8, 3 personas, 40.5MB)"]
     end
 
     save -.->|"log metrics"| MLflow
@@ -184,7 +184,7 @@ setup → start → user_input → retrieve_context → objection_check
 - **3 witness personas** — hostile CFO, cooperative engineer, evasive executive — each with personality traits, knowledge boundaries, few-shot examples, and 300-token prompt budgets
 - **Embedding-based consistency checker** (~20 ms CPU) — cosine similarity threshold 0.80 catches contradictions across turns
 - **MLOps** — MLflow experiment tracking, DVC data versioning, Evidently AI drift monitoring
-- **LoRA fine-tuning pipeline** — Unsloth QLoRA (rank=8, 4-bit) fits in 4 GB VRAM
+- **LoRA fine-tuning pipeline** — PEFT + bitsandbytes (rank=8, bf16) trained on 4,491 examples across 3 personas; 0% fabrication, 97.3% short responses
 - **Safety guardrails** — PII scrubber (regex: SSN, email, phone, case numbers, addresses), content filter (legal advice prevention, harmful content blocking), character-break detection on LLM output
 
 ---
@@ -204,7 +204,7 @@ setup → start → user_input → retrieve_context → objection_check
 | ML tracking | MLflow (local file store) | CPU |
 | Data versioning | DVC (local remote) | CPU |
 | Drift monitoring | Evidently AI | CPU |
-| Fine-tuning | Unsloth QLoRA (rank=8, 4-bit) | GPU |
+| Fine-tuning | PEFT + bitsandbytes + trl (rank=8, bf16, 3 personas) | Colab A100 (23 min) |
 | Guardrails | Regex PII scrubber + keyword content filter | CPU (<1 ms) |
 
 ---
@@ -346,10 +346,16 @@ legal-depo-sim/
 │       └── content_filter.py   # Legal advice + harmful content blocking
 ├── ml/                         # MLOps layer
 │   ├── models/
-│   │   └── objection-classifier/  # Fine-tuned DeBERTa weights + tokenizer
+│   │   ├── objection-classifier/  # Fine-tuned DeBERTa weights + tokenizer
+│   │   └── lora/
+│   │       ├── witness/           # PEFT adapter (safetensors, 41.5 MB)
+│   │       └── witness.gguf       # GGUF LoRA for llama-server (40.5 MB)
+│   ├── data/
+│   │   ├── training/              # Per-persona + merged JSONL (DVC-tracked)
+│   │   └── eval/                  # Golden test sets (50 per persona)
 │   ├── tracking.py             # MLflow DepositionTracker
 │   ├── monitoring.py           # Evidently DriftMonitor
-│   ├── training/               # Unsloth QLoRA pipeline
+│   ├── training/               # PEFT + bitsandbytes + trl pipeline
 │   └── dvc/                    # DVC data versioning configs
 ├── serving/                    # llama.cpp server configs
 ├── infra/                      # Docker + CI/CD
@@ -359,7 +365,11 @@ legal-depo-sim/
 │   ├── demo.py                 # Full demo (requires llama-server)
 │   ├── demo_no_llm.py          # Mock demo (no GPU needed)
 │   ├── mic_test.py             # Live mic test client (voice E2E)
-│   └── smoke_test_voice.py     # STT/TTS smoke test (round-trip)
+│   ├── smoke_test_voice.py     # STT/TTS smoke test (round-trip)
+│   ├── generate_witness_data.py # Multi-persona training data via OpenRouter
+│   ├── merge_persona_data.py   # Merge per-persona datasets (shuffled)
+│   ├── convert_lora_gguf.py    # PEFT → GGUF conversion wrapper
+│   └── eval_lora.py            # Adapter evaluation via llama-server API
 ├── tests/                      # 177 tests (158 unit + 19 integration)
 │   ├── test_phase1.py          # Graph, LLM client, API (20 tests)
 │   ├── test_phase2.py          # RAG, MCP servers (23 tests)
@@ -436,9 +446,9 @@ Per-class confidence thresholds prevent false positives on weaker classes:
 |-------|-----------|-------|
 | hearsay | 0.60 | Strong F1 (1.0), can afford lower threshold |
 | leading | 0.65 | Good F1 (0.83) |
-| compound | 0.72 | |
-| speculation | 0.72 | |
-| asked_and_answered | 0.75 | |
+| compound | 0.60 | |
+| speculation | 0.60 | |
+| asked_and_answered | 0.70 | |
 | irrelevant | 0.80 | Weakest F1 (0.50), needs higher threshold |
 
 The classifier runs on GPU fp16 (~350 MB VRAM, ~270-400 ms inference). The LLM is never asked to classify — it only generates the spoken objection text after the classifier decides.
@@ -447,19 +457,48 @@ The classifier runs on GPU fp16 (~350 MB VRAM, ~270-400 ms inference). The LLM i
 
 ## LoRA Fine-Tuning
 
-Train a LoRA adapter for the Witness agent to improve persona consistency:
+A multi-persona LoRA adapter trains the Witness agent to produce distinct, in-character responses for all 3 personas. The adapter was trained on **4,491 examples** (1,497 per persona) generated via Gemini 3.1 Flash Lite through OpenRouter.
+
+**Training stack**: PEFT + bitsandbytes + trl (not Unsloth — requires torch 2.10+ which has no stable CUDA build). Config: rank=8, alpha=8, bf16, 2 epochs, trained on Google Colab A100. Training time: 562 steps in 23 minutes.
+
+**Training results**: Epoch 1 — train_loss=0.810, eval_loss=0.895. Epoch 2 — train_loss=0.593, eval_loss=0.938.
+
+**Eval results** (150 examples via llama-server API, ~4.5 min total):
+
+| Persona | Deflection Rate | Short (≤2 sent) | Avg Tokens | Fabrication | Avg Latency |
+|---------|----------------|------------------|------------|-------------|-------------|
+| hostile_cfo | 56% | 97.3% | 19.5 | 0% | 1.8s |
+| evasive_executive | 44% | 97.3% | 24.8 | 0% | 1.8s |
+| cooperative_engineer | 24% | 97.3% | 26.9 | 0% | 1.8s |
+
+### LoRA workflow
 
 ```bash
-pip install -e ".[training]"
-pip install unsloth
+# 1. Generate training data for all personas
+python scripts/generate_witness_data.py --persona all
 
-python scripts/train_lora.py \
-  --data-path ml/training/data/witness_qa.jsonl \
-  --output-dir ml/adapters/witness_v1 \
-  --epochs 3
+# 2. Merge into combined dataset (shuffled, balanced)
+python scripts/merge_persona_data.py
+
+# 3. Train (local — slow on GTX 1650, use Colab for faster training)
+python scripts/train_lora.py
+
+# 4. Convert PEFT adapter to GGUF for llama-server
+python scripts/convert_lora_gguf.py
+
+# 5. Start server with adapter
+llama-server \
+  -m serving/models/Qwen3.5-4B-Q4_K_M.gguf \
+  --lora ml/models/lora/witness.gguf \
+  --port 8000 -ngl 999
+
+# 6. Evaluate (requires llama-server running with --lora)
+python scripts/eval_lora.py
 ```
 
-Configuration: rank=8, alpha=8, dropout=0, 4-bit QLoRA, gradient checkpointing. Fits in 4 GB VRAM. Load the adapter at llama-server startup with `--lora <path>`.
+For faster training, use `lora_train_colab_v2.ipynb` on Google Colab (A100/H100 — 23 min vs 13+ hours on GTX 1650).
+
+**Adapter files**: `ml/models/lora/witness/` (PEFT safetensors, 41.5 MB) + `ml/models/lora/witness.gguf` (40.5 MB GGUF for llama-server).
 
 ---
 
@@ -528,6 +567,7 @@ python scripts/mic_test.py --list-devices               # show mic options
 | Storage | Weaviate + in-memory MCP | No SQL database needed; vector store for RAG, in-memory for session transcripts |
 | Deployment | Local only | Single GPU constraint means one concurrent session; cloud deployment adds complexity without benefit |
 | LLM serving | llama.cpp (not vLLM) | Lower overhead, better GGUF support, runs efficiently on consumer GPUs |
+| LoRA fine-tuning | PEFT + bitsandbytes, multi-persona, bf16 on Colab | Unsloth requires torch 2.10+ (no stable CUDA build); single-persona adapter biased other personas; QLoRA not recommended for Qwen3.5; A100 trains in 23 min vs 13+ hours on GTX 1650 |
 
 ---
 
