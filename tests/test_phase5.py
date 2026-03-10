@@ -482,15 +482,20 @@ class TestLoRATrainer:
         mock_base = MagicMock()
         mock_merged = MagicMock()
         mock_peft = MagicMock()
-        mock_peft.from_pretrained.return_value.merge_and_unload.return_value = mock_merged
+        mock_peft.from_pretrained.return_value.merge_and_unload.return_value = (
+            mock_merged
+        )
         mock_tok = MagicMock()
 
         # Patch the modules that export_gguf imports from at call time
         import peft
         import transformers
-        with patch.object(transformers, "AutoModelForCausalLM", mock_base), \
-             patch.object(transformers, "AutoTokenizer", mock_tok), \
-             patch.object(peft, "PeftModel", mock_peft):
+
+        with (
+            patch.object(transformers, "AutoModelForCausalLM", mock_base),
+            patch.object(transformers, "AutoTokenizer", mock_tok),
+            patch.object(peft, "PeftModel", mock_peft),
+        ):
             with tempfile.TemporaryDirectory() as tmpdir:
                 out_path = f"{tmpdir}/merged"
                 result = trainer.export_gguf(output_path=out_path)
