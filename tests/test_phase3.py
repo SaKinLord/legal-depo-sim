@@ -51,7 +51,7 @@ class TestVoiceConfig:
         config = VoiceConfig()
 
         assert config.stt_model == "nova-2"
-        assert config.stt_language == "en"
+        assert config.stt_language == "en-US"
         assert config.stt_sample_rate == 16000
         assert config.tts_model == "eleven_turbo_v2"
         assert config.tts_output_format == "mp3_44100_128"

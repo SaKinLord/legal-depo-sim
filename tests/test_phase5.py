@@ -379,7 +379,7 @@ class TestLoRAConfig:
         assert cfg.lora_alpha == 8
         assert cfg.lora_dropout == 0.0
         assert cfg.load_in_4bit is True
-        assert cfg.gradient_checkpointing == "unsloth"
+        assert cfg.gradient_checkpointing is True
         assert cfg.bf16 is False  # GTX 1650 doesn't support bf16
 
     def test_lora_config_target_modules(self):
@@ -473,23 +473,29 @@ class TestLoRATrainer:
 
     @patch.dict("sys.modules", {"unsloth": MagicMock()})
     def test_export_gguf_path(self):
-        """export_gguf returns a valid path string."""
+        """export_gguf merges adapter and saves to output path."""
         from ml.training.config import LoRAConfig
         from ml.training.trainer import LoRATrainer
 
         trainer = LoRATrainer(LoRAConfig())
 
-        # Mock the model and tokenizer (already "loaded")
-        mock_model = MagicMock()
-        mock_tokenizer = MagicMock()
-        trainer._model = mock_model
-        trainer._tokenizer = mock_tokenizer
+        mock_base = MagicMock()
+        mock_merged = MagicMock()
+        mock_peft = MagicMock()
+        mock_peft.from_pretrained.return_value.merge_and_unload.return_value = mock_merged
+        mock_tok = MagicMock()
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            out_path = f"{tmpdir}/test.gguf"
-            result = trainer.export_gguf(output_path=out_path)
-            assert result == out_path
-            mock_model.save_pretrained_gguf.assert_called_once()
+        # Patch the modules that export_gguf imports from at call time
+        import peft
+        import transformers
+        with patch.object(transformers, "AutoModelForCausalLM", mock_base), \
+             patch.object(transformers, "AutoTokenizer", mock_tok), \
+             patch.object(peft, "PeftModel", mock_peft):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                out_path = f"{tmpdir}/merged"
+                result = trainer.export_gguf(output_path=out_path)
+                assert result == out_path
+                mock_merged.save_pretrained.assert_called_once_with(out_path)
 
 
 # ---------------------------------------------------------------------------

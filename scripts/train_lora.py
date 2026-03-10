@@ -22,7 +22,7 @@ from ml.training.trainer import LoRATrainer
 
 logger = structlog.get_logger()
 
-_DEFAULT_DATA_PATH = "ml/data/training/sample_deposition_qa.jsonl"
+_DEFAULT_DATA_PATH = "ml/data/training/all_personas_qa.jsonl"
 
 
 def main() -> None:
@@ -73,6 +73,7 @@ def main() -> None:
     # Set up MLflow tracking
     try:
         from ml.tracking import DepositionTracker
+
         tracker = DepositionTracker(experiment_name="witness-lora-training")
         tracker.start_run(
             session_id="lora-train",
@@ -116,7 +117,7 @@ def main() -> None:
         )
         tracker.end_run()
 
-    print(f"\nTraining complete.")
+    print("\nTraining complete.")
     print(f"  Loss:        {result.loss:.4f}")
     print(f"  Eval loss:   {result.eval_loss:.4f}")
     print(f"  Time:        {result.train_time_seconds:.1f}s")

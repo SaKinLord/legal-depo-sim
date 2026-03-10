@@ -10,7 +10,9 @@
 #     For CUDA: cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release
 #   - Model downloaded via: bash serving/download_model.sh
 #
-# Usage: bash serving/start_server.sh
+# Usage:
+#   bash serving/start_server.sh              # base model only
+#   bash serving/start_server.sh --lora PATH  # with LoRA adapter
 # Run from project root (legal-depo-sim/)
 
 set -euo pipefail
@@ -94,6 +96,30 @@ if [ "${NO_MMAP}" = "true" ]; then
     FLAGS+=(--no-mmap)
 fi
 
+# LoRA adapter support: pass --lora <path> to this script
+# Convert PEFT adapter first: python scripts/convert_lora_gguf.py
+LORA_PATH=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --lora)
+            LORA_PATH="$2"
+            shift 2
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+
+if [ -n "${LORA_PATH}" ]; then
+    if [ ! -f "${LORA_PATH}" ]; then
+        echo "ERROR: LoRA adapter file not found: ${LORA_PATH}"
+        echo "Convert first: python scripts/convert_lora_gguf.py"
+        exit 1
+    fi
+    FLAGS+=(--lora "${LORA_PATH}")
+fi
+
 # --- Clean shutdown on SIGINT/SIGTERM ---
 
 cleanup() {
@@ -112,6 +138,9 @@ trap cleanup SIGINT SIGTERM
 echo "=== llama.cpp Server ==="
 echo ""
 echo "  Model:      ${MODEL_FULL_PATH}"
+if [ -n "${LORA_PATH}" ]; then
+echo "  LoRA:       ${LORA_PATH}"
+fi
 echo "  Endpoint:   http://${HOST}:${PORT}/v1"
 echo "  GPU layers: ${N_GPU_LAYERS}"
 echo "  Context:    ${N_CTX} tokens"

@@ -41,7 +41,7 @@ class VoiceConfig:
     deepgram_api_key: str = ""
     elevenlabs_api_key: str = ""
     stt_model: str = "nova-2"
-    stt_language: str = "en"
+    stt_language: str = "en-US"
     stt_sample_rate: int = 16000
     tts_model: str = "eleven_turbo_v2"
     tts_voice_id: str = "cjVigY5qzO86Huf0OWal"
@@ -141,7 +141,7 @@ def load_voice_config() -> VoiceConfig:
         deepgram_api_key=os.environ.get("DEEPGRAM_API_KEY", ""),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY", ""),
         stt_model=os.environ.get("STT_MODEL", "nova-2"),
-        stt_language=os.environ.get("STT_LANGUAGE", "en"),
+        stt_language=os.environ.get("STT_LANGUAGE", "en-US"),
         stt_sample_rate=int(os.environ.get("STT_SAMPLE_RATE", "16000")),
         tts_model=os.environ.get("TTS_MODEL", "eleven_turbo_v2"),
         tts_voice_id=os.environ.get("TTS_VOICE_ID", "cjVigY5qzO86Huf0OWal"),

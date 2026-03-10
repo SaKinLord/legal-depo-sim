@@ -5,9 +5,8 @@ __pycache__/
 venv/
 .env
 
-# Models (Hayati: 0.8B modelini git'e yüklememek için)
+# Base model GGUFs (large, downloaded via serving/download_model.sh)
 serving/models/
-*.gguf
 
 # llama.cpp binaries
 *.dll
@@ -21,6 +20,13 @@ ml/mlruns/
 ml/reports/
 ml/dvc-storage/
 ml/training/data/
+ml/checkpoints/
+
+# Unsloth cache (unused, leftover from Unsloth install)
+unsloth_compiled_cache/
+
+# Downloaded vendor scripts (llama.cpp converters, etc.)
+scripts/_vendor/
 
 # Claude Code
 .claude/session/
