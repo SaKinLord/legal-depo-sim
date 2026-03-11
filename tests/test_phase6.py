@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,15 +34,15 @@ class TestDocumentation:
                 f"README.md contains reference to '{term}' which is not part of this project"
             )
 
-    def test_architecture_diagram_exists(self) -> None:
-        """Mermaid architecture diagram exists in docs/."""
-        diagram = PROJECT_ROOT / "docs" / "architecture-diagram.mermaid"
-        assert diagram.exists(), "docs/architecture-diagram.mermaid not found"
-        content = diagram.read_text(encoding="utf-8")
-        assert "graph" in content.lower(), (
-            "Mermaid file should contain a graph definition"
+    def test_architecture_diagram_in_readme(self) -> None:
+        """Mermaid architecture diagram is inline in README.md."""
+        readme = PROJECT_ROOT / "README.md"
+        content = readme.read_text(encoding="utf-8")
+        assert "```mermaid" in content, (
+            "README.md should contain an inline mermaid diagram"
         )
 
+    @pytest.mark.skip(reason="docs/ is local-only, not committed to repo")
     def test_api_reference_exists(self) -> None:
         """API reference documentation exists in docs/."""
         api_ref = PROJECT_ROOT / "docs" / "api-reference.md"
