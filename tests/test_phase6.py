@@ -18,31 +18,35 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 class TestDocumentation:
     """Verify all documentation files exist and are well-formed."""
 
-    def test_readme_exists(self) -> None:
-        """README.md exists at project root and is non-empty."""
+    @pytest.fixture()
+    def readme_content(self) -> str:
+        """Read README.md once and share across tests."""
         readme = PROJECT_ROOT / "README.md"
         assert readme.exists(), "README.md not found at project root"
-        content = readme.read_text(encoding="utf-8")
-        assert len(content) > 100, "README.md is too short to be useful"
+        return readme.read_text(encoding="utf-8")
 
-    def test_readme_no_phantom_tech(self) -> None:
+    def test_readme_exists(self, readme_content: str) -> None:
+        """README.md exists at project root and is non-empty."""
+        assert len(readme_content) > 100, "README.md is too short to be useful"
+
+    def test_readme_no_phantom_tech(self, readme_content: str) -> None:
         """README.md does not reference technologies that don't exist in this project."""
-        readme = PROJECT_ROOT / "README.md"
-        content = readme.read_text(encoding="utf-8").lower()
+        content = readme_content.lower()
         for term in ["postgresql", "redis", "next.js", "nextjs", "fly.io", "vercel"]:
             assert term not in content, (
                 f"README.md contains reference to '{term}' which is not part of this project"
             )
 
-    def test_architecture_diagram_in_readme(self) -> None:
+    def test_architecture_diagram_in_readme(self, readme_content: str) -> None:
         """Mermaid architecture diagram is inline in README.md."""
-        readme = PROJECT_ROOT / "README.md"
-        content = readme.read_text(encoding="utf-8")
-        assert "```mermaid" in content, (
+        assert "```mermaid" in readme_content, (
             "README.md should contain an inline mermaid diagram"
         )
 
-    @pytest.mark.skip(reason="docs/ is local-only, not committed to repo")
+    @pytest.mark.skipif(
+        not (PROJECT_ROOT / "docs").exists(),
+        reason="docs/ is local-only, not committed to repo",
+    )
     def test_api_reference_exists(self) -> None:
         """API reference documentation exists in docs/."""
         api_ref = PROJECT_ROOT / "docs" / "api-reference.md"
