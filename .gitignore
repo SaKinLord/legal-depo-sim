@@ -28,5 +28,7 @@ unsloth_compiled_cache/
 # Downloaded vendor scripts (llama.cpp converters, etc.)
 scripts/_vendor/
 
-# Claude Code
-.claude/session/
+# Claude Code & local project docs (removed from history, local-only)
+.claude/
+CLAUDE.md
+docs/
