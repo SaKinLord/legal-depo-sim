@@ -574,16 +574,17 @@ class TestWebSocket:
         return app
 
     def test_ws_requires_session(self, mock_llm):
-        """Connecting without existing session returns error and closes."""
+        """Connecting without existing session is rejected with 4004."""
         from starlette.testclient import TestClient
+        from starlette.websockets import WebSocketDisconnect
 
         app = self._setup_app()
         client = TestClient(app)
 
-        with client.websocket_connect("/session/nonexistent/voice") as ws:
-            msg = ws.receive_json()
-            assert msg["type"] == "error"
-            assert "not found" in msg["detail"].lower()
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/session/nonexistent/voice"):
+                pass  # should not reach here
+        assert exc_info.value.code == 4004
 
     def test_ws_text_message(self, mock_llm):
         """Sending text message processes a turn and returns transcript."""
