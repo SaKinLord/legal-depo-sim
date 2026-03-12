@@ -56,8 +56,11 @@ _mentor: DepositionMentor | None = None
 _pii_scrubber: PIIScrubber | None = None
 _content_filter: ContentFilter | None = None
 
-# Lock to prevent concurrent double-initialisation of singletons
-_init_lock = asyncio.Lock()
+# Per-singleton locks to prevent concurrent double-initialisation
+_consistency_lock = asyncio.Lock()
+_counsel_lock = asyncio.Lock()
+_mentor_lock = asyncio.Lock()
+_vector_store_lock = asyncio.Lock()
 
 
 def _get_pii_scrubber() -> PIIScrubber:
@@ -87,7 +90,7 @@ def _get_persona_engine() -> PersonaEngine:
 async def _get_consistency_checker() -> ConsistencyChecker:
     """Return the shared ConsistencyChecker, creating on first use."""
     global _consistency_checker
-    async with _init_lock:
+    async with _consistency_lock:
         if _consistency_checker is None:
             _consistency_checker = ConsistencyChecker()
     return _consistency_checker
@@ -99,7 +102,7 @@ async def _get_counsel() -> OpposingCounsel:
     The DeBERTa model is loaded once and reused across all graph turns.
     """
     global _classifier, _counsel
-    async with _init_lock:
+    async with _counsel_lock:
         if _counsel is None:
             _classifier = ObjectionClassifier()
             _counsel = OpposingCounsel(
@@ -112,7 +115,7 @@ async def _get_counsel() -> OpposingCounsel:
 async def _get_mentor() -> DepositionMentor:
     """Return the shared DepositionMentor, creating on first use."""
     global _mentor
-    async with _init_lock:
+    async with _mentor_lock:
         if _mentor is None:
             _mentor = DepositionMentor(llm=get_mentor_llm())
     return _mentor
@@ -125,7 +128,7 @@ async def _get_vector_store() -> VectorStore:
     (retrieve_context catches it and returns empty chunks).
     """
     global _vector_store
-    async with _init_lock:
+    async with _vector_store_lock:
         if _vector_store is None:
             store = VectorStore()
             await store.connect()
@@ -218,6 +221,7 @@ async def process_user_speech(state: DepositionState) -> dict:
         return {}
 
     # PII scrubbing on input
+    pii_modified = False
     if ENABLE_PII_SCRUB:
         scrubber = _get_pii_scrubber()
         scrub_result = scrubber.scrub(user_text)
@@ -227,13 +231,9 @@ async def process_user_speech(state: DepositionState) -> dict:
                 pii_count=len(scrub_result.pii_found),
             )
             user_text = scrub_result.cleaned_text
-            # Update the transcript with the scrubbed text
-            if transcript:
-                last_entry = transcript[-1].copy()
-                last_entry["text"] = user_text
-                return {"transcript": [last_entry]}
+            pii_modified = True
 
-    # Content filter on input
+    # Content filter on input (runs on scrubbed text when PII was modified)
     if ENABLE_CONTENT_FILTER:
         cfilter = _get_content_filter()
         filter_result = cfilter.check_input(user_text)
@@ -251,6 +251,12 @@ async def process_user_speech(state: DepositionState) -> dict:
                     }
                 ],
             }
+
+    # If PII was scrubbed, update the transcript with the cleaned text
+    if pii_modified and transcript:
+        last_entry = transcript[-1].copy()
+        last_entry["text"] = user_text
+        return {"transcript": [last_entry]}
 
     return {}
 
