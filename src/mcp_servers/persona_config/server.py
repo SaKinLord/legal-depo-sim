@@ -251,6 +251,20 @@ def _state_key(session_id: str | None, persona_id: str) -> str:
     return f"{session_id or '_default'}:{persona_id}"
 
 
+def clear_session_state(session_id: str) -> int:
+    """Remove all runtime persona state for a finished session.
+
+    Returns the number of keys removed.
+    """
+    prefix = f"{session_id}:"
+    to_remove = [k for k in _persona_states if k.startswith(prefix)]
+    for k in to_remove:
+        del _persona_states[k]
+    if to_remove:
+        logger.info("session_state_cleared", session_id=session_id, keys=len(to_remove))
+    return len(to_remove)
+
+
 def _get_persona(persona_id: str, session_id: str | None = None) -> dict | None:
     """Get persona with any runtime state overrides applied."""
     base = PERSONAS.get(persona_id)
@@ -265,7 +279,8 @@ def _get_persona(persona_id: str, session_id: str | None = None) -> dict | None:
 async def _handle_load_persona(args: dict) -> list[TextContent]:
     """Load a full persona definition."""
     persona_id = args["persona_id"]
-    persona = _get_persona(persona_id)
+    session_id = args.get("session_id")
+    persona = _get_persona(persona_id, session_id=session_id)
 
     if persona is None:
         return [
@@ -317,7 +332,8 @@ async def _handle_update_state(args: dict) -> list[TextContent]:
 async def _handle_knowledge_boundary(args: dict) -> list[TextContent]:
     """Return knowledge boundary for a persona."""
     persona_id = args["persona_id"]
-    persona = _get_persona(persona_id)
+    session_id = args.get("session_id")
+    persona = _get_persona(persona_id, session_id=session_id)
 
     if persona is None:
         return [

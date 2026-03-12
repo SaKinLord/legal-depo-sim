@@ -7,6 +7,7 @@ and generating synthetic sample data from persona definitions.
 from __future__ import annotations
 
 import json
+import random
 from pathlib import Path
 
 import structlog
@@ -266,8 +267,6 @@ class DepositionDataset:
         Returns:
             Tuple of (train_set, eval_set).
         """
-        import random
-
         shuffled = list(dataset)
         random.Random(42).shuffle(shuffled)
         split_idx = int(len(shuffled) * train_ratio)

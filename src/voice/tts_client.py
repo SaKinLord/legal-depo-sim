@@ -115,7 +115,13 @@ class ElevenLabsTTSClient:
             try:
                 queue: asyncio.Queue[bytes | None] = asyncio.Queue()
                 loop = asyncio.get_running_loop()
-                loop.run_in_executor(None, self._feed_audio_to_queue, text, queue, loop)
+                future = loop.run_in_executor(
+                    None,
+                    self._feed_audio_to_queue,
+                    text,
+                    queue,
+                    loop,
+                )
                 logger.info(
                     "tts_stream_started",
                     text_length=len(text),
@@ -130,6 +136,10 @@ class ElevenLabsTTSClient:
                         logger.info("tts_stream_cancelled")
                         return
                     yield chunk
+
+                # Re-raise any exception from the producer thread
+                if future.done() and future.exception():
+                    raise future.exception()  # type: ignore[misc]
 
                 return
             except ApiError as exc:
@@ -209,5 +219,8 @@ class ElevenLabsTTSClient:
             )
             for chunk in response:
                 loop.call_soon_threadsafe(queue.put_nowait, chunk)
+        except Exception:
+            logger.exception("tts_stream_producer_error")
+            raise
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
