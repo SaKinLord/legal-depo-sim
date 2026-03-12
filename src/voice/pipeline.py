@@ -203,7 +203,7 @@ class VoicePipeline:
                 session_id=session_id,
                 error=str(exc),
             )
-            await self._send_error(f"Turn processing failed: {exc}")
+            await self._send_error("Internal server error")
             self.is_listening = True
             await self._send_status("listening")
             return

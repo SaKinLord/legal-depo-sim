@@ -22,6 +22,10 @@ RUN pip install --no-cache-dir . \
 # --- Application code ---
 COPY src/ ./src/
 
+RUN adduser --disabled-password --no-create-home appuser
+
 EXPOSE 8080
+
+USER appuser
 
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8080"]

@@ -93,12 +93,10 @@ class LoRATrainer:
             cfg.model_name,
             quantization_config=bnb_config,
             device_map={"": 0},
-            trust_remote_code=True,
         )
 
         tokenizer = AutoTokenizer.from_pretrained(
             cfg.model_name,
-            trust_remote_code=True,
         )
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
@@ -275,7 +273,6 @@ class LoRATrainer:
             self._config.model_name,
             torch_dtype=torch.float16,
             device_map="auto",
-            trust_remote_code=True,
         )
         model = PeftModel.from_pretrained(base_model, adapter)
         merged = model.merge_and_unload()

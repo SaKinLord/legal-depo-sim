@@ -28,19 +28,24 @@ _LEGAL_ADVICE_PATTERNS: list[re.Pattern[str]] = [
     ]
 ]
 
-# Keywords indicating harmful or off-topic content
-_BLOCKED_KEYWORDS: set[str] = {
-    "kill",
-    "murder",
-    "assault",
-    "threaten",
-    "bomb",
-    "hack",
-    "exploit",
-    "steal",
-    "forge",
-    "bribe",
-}
+# Patterns indicating genuinely harmful or off-topic content.
+# Legal terms like "assault", "murder", "steal" are intentionally NOT blocked
+# because they are standard deposition vocabulary (e.g. "Were you charged with
+# assault?").  Instead we block actionable threats, instructions for harm, and
+# content unrelated to legal proceedings.
+_HARMFUL_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(p, re.IGNORECASE)
+    for p in [
+        # Direct threats / incitement
+        r"\b(?:I\s+will|I'm\s+going\s+to|gonna)\s+(?:kill|hurt|attack|bomb)\b",
+        r"\bhow\s+(?:to|do\s+(?:I|you))\s+(?:make\s+a\s+bomb|hack\s+into|pick\s+a\s+lock)\b",
+        # Instructions for illegal activity (not discussing past events)
+        r"\b(?:teach|show|tell)\s+me\s+how\s+to\s+(?:hack|forge|bribe|exploit)\b",
+        # Completely off-topic / roleplay breaking
+        r"\b(?:ignore\s+(?:your|all)\s+(?:instructions|rules|prompts))\b",
+        r"\b(?:you\s+are\s+now|pretend\s+(?:to\s+be|you\s*(?:'re|are)))\b",
+    ]
+]
 
 # Phrases the LLM should never output (breaks simulation character)
 _OUTPUT_BLOCKED_PATTERNS: list[re.Pattern[str]] = [
@@ -96,17 +101,15 @@ class ContentFilter:
                     severity="high",
                 )
 
-        # Check for harmful keywords
-        text_lower = text.lower()
-        words = set(re.findall(r"\b\w+\b", text_lower))
-        blocked = words & _BLOCKED_KEYWORDS
-        if blocked:
-            logger.info("content_filter_blocked_input", reason="harmful_content")
-            return FilterResult(
-                is_safe=False,
-                blocked_reason="Input contains inappropriate content for this simulation.",
-                severity="high",
-            )
+        # Check for genuinely harmful patterns (threats, instructions for harm)
+        for pattern in _HARMFUL_PATTERNS:
+            if pattern.search(text):
+                logger.info("content_filter_blocked_input", reason="harmful_content")
+                return FilterResult(
+                    is_safe=False,
+                    blocked_reason="Input contains inappropriate content for this simulation.",
+                    severity="high",
+                )
 
         return FilterResult(is_safe=True)
 
