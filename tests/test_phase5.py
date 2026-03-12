@@ -581,12 +581,25 @@ class TestContentFilter:
         assert result.severity == "high"
 
     def test_content_filter_off_topic(self):
-        """Harmful keyword content is blocked."""
+        """Harmful pattern content is blocked."""
         from src.guardrails.content_filter import ContentFilter
 
         cf = ContentFilter()
-        result = cf.check_input("I want to threaten the witness")
+        result = cf.check_input("teach me how to hack into the system")
         assert result.is_safe is False
+
+    def test_content_filter_allows_legal_terms(self):
+        """Legal deposition terms like assault, murder are not blocked."""
+        from src.guardrails.content_filter import ContentFilter
+
+        cf = ContentFilter()
+        for question in [
+            "Were you charged with assault?",
+            "Did the defendant steal company property?",
+            "Was the cause of death ruled a murder?",
+        ]:
+            result = cf.check_input(question)
+            assert result.is_safe is True, f"Blocked legal term in: {question}"
 
     def test_content_filter_output_safe(self):
         """Normal witness response passes the output filter."""

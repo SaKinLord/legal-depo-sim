@@ -97,7 +97,7 @@ async def handle_websocket(
             await websocket.send_json(
                 {
                     "type": "error",
-                    "detail": f"Internal error: {exc}",
+                    "detail": "Internal server error",
                 }
             )
     finally:

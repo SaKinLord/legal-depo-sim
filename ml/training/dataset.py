@@ -256,6 +256,9 @@ class DepositionDataset:
     ) -> tuple[list[dict], list[dict]]:
         """Split dataset into train and eval sets.
 
+        Shuffles with a fixed seed before splitting to ensure persona
+        distributions are balanced across train and eval sets.
+
         Args:
             dataset: Full list of training examples.
             train_ratio: Fraction for training (rest goes to eval).
@@ -263,5 +266,9 @@ class DepositionDataset:
         Returns:
             Tuple of (train_set, eval_set).
         """
-        split_idx = int(len(dataset) * train_ratio)
-        return dataset[:split_idx], dataset[split_idx:]
+        import random
+
+        shuffled = list(dataset)
+        random.Random(42).shuffle(shuffled)
+        split_idx = int(len(shuffled) * train_ratio)
+        return shuffled[:split_idx], shuffled[split_idx:]

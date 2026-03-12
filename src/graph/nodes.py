@@ -218,6 +218,12 @@ async def process_user_speech(state: DepositionState) -> dict:
                 "pii_scrubbed_input",
                 pii_count=len(scrub_result.pii_found),
             )
+            user_text = scrub_result.cleaned_text
+            # Update the transcript with the scrubbed text
+            if transcript:
+                last_entry = transcript[-1].copy()
+                last_entry["text"] = user_text
+                return {"transcript": [last_entry]}
 
     # Content filter on input
     if ENABLE_CONTENT_FILTER:
@@ -228,6 +234,15 @@ async def process_user_speech(state: DepositionState) -> dict:
                 "content_filter_blocked",
                 reason=filter_result.blocked_reason,
             )
+            return {
+                "session_status": "blocked",
+                "transcript": [
+                    {
+                        "role": "witness",
+                        "text": "I cannot respond to that question.",
+                    }
+                ],
+            }
 
     return {}
 
