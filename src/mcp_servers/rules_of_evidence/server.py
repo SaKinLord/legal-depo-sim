@@ -530,7 +530,7 @@ async def _handle_search(args: dict) -> list[TextContent]:
     query = args["query"]
     top_k = args.get("top_k", 3)
 
-    results = _semantic_search(query, top_k=top_k)
+    results = await asyncio.to_thread(_semantic_search, query, top_k)
     logger.info("search_rules", query=query[:80], results=len(results))
     return [TextContent(type="text", text=json.dumps(results))]
 

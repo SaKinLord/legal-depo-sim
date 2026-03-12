@@ -36,19 +36,21 @@ app = Server("document-repo")
 
 # Shared VectorStore instance — lazily initialised on first tool call
 _store: VectorStore | None = None
+_store_lock = asyncio.Lock()
 
 
 async def _get_store() -> VectorStore:
     """Return the shared VectorStore, connecting on first use."""
     global _store
-    if _store is None:
-        _store = VectorStore(
-            host=WEAVIATE_HOST,
-            http_port=WEAVIATE_HTTP_PORT,
-            grpc_port=WEAVIATE_GRPC_PORT,
-        )
-        await _store.connect()
-        await _store.create_collection(COLLECTION_NAME)
+    async with _store_lock:
+        if _store is None:
+            _store = VectorStore(
+                host=WEAVIATE_HOST,
+                http_port=WEAVIATE_HTTP_PORT,
+                grpc_port=WEAVIATE_GRPC_PORT,
+            )
+            await _store.connect()
+            await _store.create_collection(COLLECTION_NAME)
     return _store
 
 
@@ -171,7 +173,7 @@ async def _handle_search(args: dict) -> list[TextContent]:
     query = args["query"]
     top_k = args.get("top_k", 2)
 
-    query_vec = embed_query(query)
+    query_vec = await asyncio.to_thread(embed_query, query)
     results = await store.search(COLLECTION_NAME, query_vec, top_k=top_k)
 
     response = [
@@ -229,8 +231,8 @@ async def _handle_ingest(args: dict) -> list[TextContent]:
     text = args["text"]
     metadata = args["metadata"]
 
-    chunks = chunk_document(text, metadata)
-    embedded = embed_chunks(chunks)
+    chunks = await asyncio.to_thread(chunk_document, text, metadata)
+    embedded = await asyncio.to_thread(embed_chunks, chunks)
     count = await store.insert_chunks(COLLECTION_NAME, embedded)
 
     response = {

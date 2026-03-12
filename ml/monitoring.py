@@ -185,7 +185,7 @@ class DriftMonitor:
             shift = abs(cur_mean - ref_mean) / ref_std
             total_drift += shift
 
-            if shift > (1.0 / DRIFT_THRESHOLD):
+            if shift > DRIFT_THRESHOLD:
                 drifted.append(key)
 
         n_keys = max(len(numeric_keys), 1)

@@ -63,12 +63,13 @@ class DocChunk(TypedDict, total=False):
     page_number: int
 
 
-class MentorFeedback(TypedDict):
+class MentorFeedback(TypedDict, total=False):
     """Structured post-session feedback from the Mentor agent."""
 
     summary: str
     improvements: list[str]
     strengths: list[str]
+    consistency_notes: list[str]
 
 
 class Scores(TypedDict):

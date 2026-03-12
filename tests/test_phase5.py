@@ -143,7 +143,7 @@ class TestMentorAgent:
     @pytest.mark.asyncio
     async def test_mentor_generates_feedback(self):
         """generate_feedback returns MentorFeedback with scores."""
-        from src.agents.mentor import DepositionMentor, MentorFeedback
+        from src.agents.mentor import DepositionMentor, MentorResult
 
         response = json.dumps(
             {
@@ -160,7 +160,7 @@ class TestMentorAgent:
         mentor = DepositionMentor(llm=self._make_mock_llm(response))
         feedback = await mentor.generate_feedback(self._make_state())
 
-        assert isinstance(feedback, MentorFeedback)
+        assert isinstance(feedback, MentorResult)
         assert feedback.scores["clarity"] == 7
         assert feedback.scores["overall"] == 7
 
@@ -236,9 +236,9 @@ class TestMentorAgent:
 
     def test_mentor_feedback_dataclass(self):
         """MentorFeedback has all expected fields."""
-        from src.agents.mentor import MentorFeedback
+        from src.agents.mentor import MentorResult
 
-        fb = MentorFeedback(
+        fb = MentorResult(
             scores={"clarity": 5, "overall": 5},
             strengths=["a"],
             improvements=["b"],
@@ -725,12 +725,12 @@ class TestMentorNode:
     @patch("src.graph.nodes._get_mentor")
     async def test_run_mentor_node(self, mock_get_mentor):
         """run_mentor populates mentor_feedback and scores in state."""
-        from src.agents.mentor import MentorFeedback
+        from src.agents.mentor import MentorResult
         from src.graph.nodes import run_mentor
 
         mock_mentor = MagicMock()
         mock_mentor.generate_feedback = AsyncMock(
-            return_value=MentorFeedback(
+            return_value=MentorResult(
                 scores={
                     "clarity": 8,
                     "strategy": 7,

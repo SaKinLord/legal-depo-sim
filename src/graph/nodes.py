@@ -6,6 +6,7 @@ Nodes that are not yet wired remain as stubs with placeholder returns.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +56,9 @@ _mentor: DepositionMentor | None = None
 _pii_scrubber: PIIScrubber | None = None
 _content_filter: ContentFilter | None = None
 
+# Lock to prevent concurrent double-initialisation of singletons
+_init_lock = asyncio.Lock()
+
 
 def _get_pii_scrubber() -> PIIScrubber:
     """Return the shared PIIScrubber, creating on first use."""
@@ -80,34 +84,37 @@ def _get_persona_engine() -> PersonaEngine:
     return _persona_engine
 
 
-def _get_consistency_checker() -> ConsistencyChecker:
+async def _get_consistency_checker() -> ConsistencyChecker:
     """Return the shared ConsistencyChecker, creating on first use."""
     global _consistency_checker
-    if _consistency_checker is None:
-        _consistency_checker = ConsistencyChecker()
+    async with _init_lock:
+        if _consistency_checker is None:
+            _consistency_checker = ConsistencyChecker()
     return _consistency_checker
 
 
-def _get_counsel() -> OpposingCounsel:
+async def _get_counsel() -> OpposingCounsel:
     """Return the shared OpposingCounsel, loading the classifier on first use.
 
     The DeBERTa model is loaded once and reused across all graph turns.
     """
     global _classifier, _counsel
-    if _counsel is None:
-        _classifier = ObjectionClassifier()
-        _counsel = OpposingCounsel(
-            classifier=_classifier,
-            llm=get_counsel_llm(),
-        )
+    async with _init_lock:
+        if _counsel is None:
+            _classifier = ObjectionClassifier()
+            _counsel = OpposingCounsel(
+                classifier=_classifier,
+                llm=get_counsel_llm(),
+            )
     return _counsel
 
 
-def _get_mentor() -> DepositionMentor:
+async def _get_mentor() -> DepositionMentor:
     """Return the shared DepositionMentor, creating on first use."""
     global _mentor
-    if _mentor is None:
-        _mentor = DepositionMentor(llm=get_mentor_llm())
+    async with _init_lock:
+        if _mentor is None:
+            _mentor = DepositionMentor(llm=get_mentor_llm())
     return _mentor
 
 
@@ -118,10 +125,11 @@ async def _get_vector_store() -> VectorStore:
     (retrieve_context catches it and returns empty chunks).
     """
     global _vector_store
-    if _vector_store is None:
-        store = VectorStore()
-        await store.connect()
-        _vector_store = store
+    async with _init_lock:
+        if _vector_store is None:
+            store = VectorStore()
+            await store.connect()
+            _vector_store = store
     return _vector_store
 
 
@@ -307,7 +315,7 @@ async def check_objection(state: DepositionState) -> dict:
     logger.info("check_objection", turn=state.get("turn_count"))
 
     try:
-        counsel = _get_counsel()
+        counsel = await _get_counsel()
         action: CounselAction = await counsel.evaluate_question(user_question)
     except Exception:
         logger.exception("check_objection_error")
@@ -459,7 +467,7 @@ async def consistency_check(state: DepositionState) -> dict:
     previous = witness_statements[:-1]
 
     try:
-        checker = _get_consistency_checker()
+        checker = await _get_consistency_checker()
         result = checker.check_consistency(new_statement, previous)
     except Exception:
         logger.exception("consistency_check_error")
@@ -511,7 +519,7 @@ async def run_mentor(state: DepositionState) -> dict:
         total_turns=state.get("turn_count"),
     )
 
-    mentor = _get_mentor()
+    mentor = await _get_mentor()
 
     try:
         feedback = await mentor.generate_feedback(state)

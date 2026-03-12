@@ -280,9 +280,14 @@ async def voice_endpoint(
     Supports both voice (base64 audio) and text input modes.
     Falls back to text-only if voice API keys are not configured.
     """
-    await websocket.accept()
-
     sm: SessionManager = websocket.app.state.session_manager
+    try:
+        sm._validate_session(session_id)
+    except SessionNotFoundError:
+        await websocket.close(code=4004, reason="Session not found")
+        return
+
+    await websocket.accept()
     vc = websocket.app.state.voice_config
 
     await handle_websocket(websocket, session_id, sm, vc)
