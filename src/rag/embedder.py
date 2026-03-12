@@ -6,6 +6,8 @@ exclusively for Qwen 3.5-4B via llama-server.
 
 from __future__ import annotations
 
+import threading
+
 import structlog
 from sentence_transformers import SentenceTransformer
 
@@ -15,21 +17,25 @@ logger = structlog.get_logger()
 
 _MODEL_NAME = "all-MiniLM-L6-v2"
 _EMBEDDER: SentenceTransformer | None = None
+_embedder_lock = threading.Lock()
 
 
 def get_embedder() -> SentenceTransformer:
     """Return the shared SentenceTransformer instance (CPU only).
 
     The model is loaded lazily on first call and cached for the
-    lifetime of the process.
+    lifetime of the process.  A threading lock prevents concurrent
+    callers from loading the model twice.
 
     Returns:
         SentenceTransformer model producing 384-dim embeddings.
     """
     global _EMBEDDER
     if _EMBEDDER is None:
-        logger.info("loading_embedding_model", model=_MODEL_NAME, device="cpu")
-        _EMBEDDER = SentenceTransformer(_MODEL_NAME, device="cpu")
+        with _embedder_lock:
+            if _EMBEDDER is None:
+                logger.info("loading_embedding_model", model=_MODEL_NAME, device="cpu")
+                _EMBEDDER = SentenceTransformer(_MODEL_NAME, device="cpu")
     return _EMBEDDER
 
 

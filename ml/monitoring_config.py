@@ -15,5 +15,6 @@ REFERENCE_DATA_PATH: str = os.environ.get(
     "EVIDENTLY_REFERENCE_DATA", "ml/data/reference_sessions.json"
 )
 
-# Statistical drift detection threshold (lower = more sensitive)
-DRIFT_THRESHOLD: float = float(os.environ.get("EVIDENTLY_DRIFT_THRESHOLD", "0.05"))
+# Z-score threshold for drift detection — a column is flagged as drifted
+# when its mean shift exceeds this many standard deviations.
+DRIFT_THRESHOLD: float = float(os.environ.get("EVIDENTLY_DRIFT_THRESHOLD", "2.0"))

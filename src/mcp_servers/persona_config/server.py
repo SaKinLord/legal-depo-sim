@@ -137,7 +137,8 @@ PERSONAS: dict[str, dict] = {
     },
 }
 
-# Runtime state overrides per persona (reset each session)
+# Runtime state overrides keyed by "session_id:persona_id" to isolate
+# concurrent sessions using the same persona.
 _persona_states: dict[str, dict] = {}
 
 
@@ -182,6 +183,10 @@ async def list_tools() -> list[Tool]:
                     "persona_id": {
                         "type": "string",
                         "description": "Persona identifier",
+                    },
+                    "session_id": {
+                        "type": "string",
+                        "description": "Session ID to scope state isolation",
                     },
                     "updates": {
                         "type": "object",
@@ -241,13 +246,18 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 # ------------------------------------------------------------------
 
 
-def _get_persona(persona_id: str) -> dict | None:
+def _state_key(session_id: str | None, persona_id: str) -> str:
+    """Build a session-scoped key for persona state isolation."""
+    return f"{session_id or '_default'}:{persona_id}"
+
+
+def _get_persona(persona_id: str, session_id: str | None = None) -> dict | None:
     """Get persona with any runtime state overrides applied."""
     base = PERSONAS.get(persona_id)
     if base is None:
         return None
     result = copy.deepcopy(base)
-    overrides = _persona_states.get(persona_id, {})
+    overrides = _persona_states.get(_state_key(session_id, persona_id), {})
     result.update(overrides)
     return result
 
@@ -273,6 +283,7 @@ async def _handle_load_persona(args: dict) -> list[TextContent]:
 async def _handle_update_state(args: dict) -> list[TextContent]:
     """Apply runtime state updates to a persona."""
     persona_id = args["persona_id"]
+    session_id = args.get("session_id")
     updates = args["updates"]
 
     if persona_id not in PERSONAS:
@@ -283,9 +294,10 @@ async def _handle_update_state(args: dict) -> list[TextContent]:
             )
         ]
 
-    if persona_id not in _persona_states:
-        _persona_states[persona_id] = {}
-    _persona_states[persona_id].update(updates)
+    key = _state_key(session_id, persona_id)
+    if key not in _persona_states:
+        _persona_states[key] = {}
+    _persona_states[key].update(updates)
 
     logger.info("update_state", persona_id=persona_id, updates=list(updates.keys()))
     return [

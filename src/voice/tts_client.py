@@ -113,14 +113,19 @@ class ElevenLabsTTSClient:
 
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
-                chunks = await asyncio.to_thread(self._generate_audio_stream, text)
+                queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+                loop = asyncio.get_running_loop()
+                loop.run_in_executor(None, self._feed_audio_to_queue, text, queue, loop)
                 logger.info(
                     "tts_stream_started",
                     text_length=len(text),
                     voice_id=self._voice_id,
                 )
 
-                for chunk in chunks:
+                while True:
+                    chunk = await queue.get()
+                    if chunk is None:
+                        break
                     if self._stream_cancelled:
                         logger.info("tts_stream_cancelled")
                         return
@@ -184,15 +189,25 @@ class ElevenLabsTTSClient:
         # response is an iterator of bytes
         return b"".join(response)
 
-    def _generate_audio_stream(self, text: str) -> list[bytes]:
-        """Synchronous streaming generation (runs in thread).
+    def _feed_audio_to_queue(
+        self,
+        text: str,
+        queue: asyncio.Queue[bytes | None],
+        loop: asyncio.AbstractEventLoop,
+    ) -> None:
+        """Synchronous producer: stream audio chunks into an async queue.
 
-        Returns a list of chunks to be yielded asynchronously.
+        Runs in a background thread. Each chunk is enqueued as it arrives
+        from the ElevenLabs API so the async consumer can yield immediately.
         """
-        response = self._client.text_to_speech.convert(
-            voice_id=self._voice_id,
-            text=text,
-            model_id=self.config.tts_model,
-            output_format=self.config.tts_output_format,
-        )
-        return list(response)
+        try:
+            response = self._client.text_to_speech.convert(
+                voice_id=self._voice_id,
+                text=text,
+                model_id=self.config.tts_model,
+                output_format=self.config.tts_output_format,
+            )
+            for chunk in response:
+                loop.call_soon_threadsafe(queue.put_nowait, chunk)
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)

@@ -42,7 +42,7 @@ _FALLBACK_SCORES = {
 
 
 @dataclass
-class MentorFeedback:
+class MentorResult:
     """Structured feedback from the mentor agent."""
 
     scores: dict[str, int]
@@ -74,7 +74,7 @@ class DepositionMentor:
     async def generate_feedback(
         self,
         state: DepositionState,
-    ) -> MentorFeedback:
+    ) -> MentorResult:
         """Analyse the deposition and produce structured feedback.
 
         Reads transcript, consistency_flags, and objection history from
@@ -85,7 +85,7 @@ class DepositionMentor:
             state: Full deposition state at session end.
 
         Returns:
-            MentorFeedback with scores, strengths, improvements, and
+            MentorResult with scores, strengths, improvements, and
             consistency notes.
         """
         transcript = state.get("transcript", [])
@@ -109,7 +109,7 @@ class DepositionMentor:
             raw = response.content
         except Exception:
             logger.exception("mentor_llm_error")
-            return MentorFeedback(
+            return MentorResult(
                 scores=dict(_FALLBACK_SCORES),
                 improvements=["LLM call failed — scores are defaults"],
                 raw_json="",
@@ -172,8 +172,8 @@ class DepositionMentor:
         self,
         raw: str,
         consistency_flags: list[dict],
-    ) -> MentorFeedback:
-        """Parse LLM JSON response into MentorFeedback.
+    ) -> MentorResult:
+        """Parse LLM JSON response into MentorResult.
 
         Falls back to default scores if JSON is malformed.
 
@@ -182,7 +182,7 @@ class DepositionMentor:
             consistency_flags: Flags to include in consistency_notes.
 
         Returns:
-            Parsed MentorFeedback instance.
+            Parsed MentorResult instance.
         """
         # Extract JSON from response (handle markdown fences)
         json_str = raw.strip()
@@ -194,7 +194,7 @@ class DepositionMentor:
             data = json.loads(json_str)
         except (json.JSONDecodeError, TypeError):
             logger.warning("mentor_json_parse_failed", raw=raw[:200])
-            return MentorFeedback(
+            return MentorResult(
                 scores=dict(_FALLBACK_SCORES),
                 improvements=["Failed to parse mentor response"],
                 raw_json=raw,
@@ -241,7 +241,7 @@ class DepositionMentor:
 
         logger.info("mentor_feedback_parsed", scores=scores)
 
-        return MentorFeedback(
+        return MentorResult(
             scores=scores,
             strengths=[str(s) for s in strengths[:5]],
             improvements=[str(s) for s in improvements[:5]],
