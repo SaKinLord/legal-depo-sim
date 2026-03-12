@@ -116,7 +116,11 @@ class ElevenLabsTTSClient:
                 queue: asyncio.Queue[bytes | None] = asyncio.Queue()
                 loop = asyncio.get_running_loop()
                 future = loop.run_in_executor(
-                    None, self._feed_audio_to_queue, text, queue, loop,
+                    None,
+                    self._feed_audio_to_queue,
+                    text,
+                    queue,
+                    loop,
                 )
                 logger.info(
                     "tts_stream_started",
