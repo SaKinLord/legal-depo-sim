@@ -13,7 +13,7 @@
 
 Most AI portfolio projects call a cloud API. This one runs a complete multi-agent voice system on a **GTX 1650 with 4 GB VRAM** — engineering under real constraints.
 
-The 4B LLM generates witness speech and mentor feedback, enhanced by a **LoRA-adapted witness** with 3 distinct personas (hostile CFO, cooperative engineer, evasive executive) trained on 4,491 examples. The **fine-tuned DeBERTa classifier** (84% accuracy, 0.83 F1 macro) runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~270-400 ms with per-class confidence thresholds. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture proves that a small model plus smart task allocation can deliver a functional multi-agent system without cloud dependencies or expensive hardware.
+The 4B LLM generates witness speech and mentor feedback, enhanced by a **LoRA-adapted witness** with 3 distinct personas (hostile CFO, cooperative engineer, evasive executive) trained on 4,491 examples. The **fine-tuned DeBERTa classifier** (84% accuracy, 0.83 F1 macro) runs on GPU (fp16, ~350 MB VRAM) deciding objections in ~270-400 ms with per-class confidence thresholds. **MiniLM embeddings** detect contradictions in ~20 ms on CPU, and **regex-based guardrails** scrub PII in <1 ms. The architecture demonstrates that a quantized 4B model paired with dedicated task-specific components can run local LLM and classifier inference on consumer hardware (with optional cloud APIs used only for streaming STT/TTS).
 
 ---
 
@@ -184,7 +184,7 @@ setup → start → user_input → retrieve_context → objection_check
 - **3 witness personas** — hostile CFO, cooperative engineer, evasive executive — each with personality traits, knowledge boundaries, few-shot examples, and 300-token prompt budgets
 - **Embedding-based consistency checker** (~20 ms CPU) — cosine similarity threshold 0.80 catches contradictions across turns
 - **MLOps** — MLflow experiment tracking, DVC data versioning, Evidently AI drift monitoring
-- **LoRA fine-tuning pipeline** — PEFT + bitsandbytes (rank=8, bf16) trained on 4,491 examples across 3 personas; 0% fabrication, 97.3% short responses
+- **LoRA fine-tuning pipeline** — PEFT + bitsandbytes (rank=8, bf16) trained on 4,491 synthetic examples across 3 personas; 0% fabrication-marker hits (9-phrase heuristic check), 97.3% short responses (<=2 sentences)
 - **Safety guardrails** — PII scrubber (regex: SSN, email, phone, case numbers, addresses), content filter (legal advice prevention, harmful content blocking), character-break detection on LLM output
 
 ---
@@ -465,11 +465,13 @@ A multi-persona LoRA adapter trains the Witness agent to produce distinct, in-ch
 
 **Eval results** (150 examples via llama-server API, ~4.5 min total):
 
-| Persona | Deflection Rate | Short (≤2 sent) | Avg Tokens | Fabrication | Avg Latency |
-|---------|----------------|------------------|------------|-------------|-------------|
+| Persona | Deflection Rate | Short (≤2 sent) | Avg Tokens | Fabrication Markers* | Avg Latency |
+|---------|----------------|------------------|------------|---------------------|-------------|
 | hostile_cfo | 56% | 97.3% | 19.5 | 0% | 1.8s |
 | evasive_executive | 44% | 97.3% | 24.8 | 0% | 1.8s |
 | cooperative_engineer | 24% | 97.3% | 26.9 | 0% | 1.8s |
+
+*\*`Fabrication Markers` measures hits against a 9-phrase lexical heuristic list in `scripts/eval_lora.py` rather than exhaustive factual verification.*
 
 ### LoRA workflow
 
